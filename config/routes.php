@@ -39,4 +39,5 @@ return [
 
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
+    'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'connecte'],
 ];
