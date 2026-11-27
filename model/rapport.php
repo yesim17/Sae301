@@ -313,6 +313,22 @@ function contenuPdf(array $activites, array $contexte): string
     $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');
     $dompdf->render();
+
+    // « Page X / Y » en bas à droite : le CSS de Dompdf ne connaît pas le nombre total de pages,
+    // il n'est disponible qu'après le rendu. Aligné sur la marge droite (18 mm) du gabarit.
+    $canvas = $dompdf->getCanvas();
+    $police = $dompdf->getFontMetrics()->getFont('Helvetica');
+    $taille = 7.5;
+    $largeur = $dompdf->getFontMetrics()->getTextWidth('Page 0 / 0', $police, $taille);
+    $canvas->page_text(
+        $canvas->get_width() - 51.0 - $largeur,
+        $canvas->get_height() - 35.0,
+        'Page {PAGE_NUM} / {PAGE_COUNT}',
+        $police,
+        $taille,
+        [0.33, 0.33, 0.33]
+    );
+
     return (string) $dompdf->output();
 }
 
