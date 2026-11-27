@@ -141,6 +141,9 @@ function enregistrerStatut(PDO $pdo, int $personnelId, string $nouveauStatut, bo
     $requete->execute(['personnel' => $personnelId, 'statut' => $nouveauStatut]);
 }
 
+/** Mot de passe donné à un nouveau profil. Seul son hachage est enregistré en base. */
+const MOT_DE_PASSE_INITIAL = '1234';
+
 function creerPersonnel(PDO $pdo, array $d, array $roleIds): int
 {
     $pdo->beginTransaction();
@@ -152,7 +155,7 @@ function creerPersonnel(PDO $pdo, array $d, array $roleIds): int
     );
 
     $colonnes = colonnesPersonnel($d);
-    $colonnes['password_hash'] = '1234';
+    $colonnes['password_hash'] = password_hash(MOT_DE_PASSE_INITIAL, PASSWORD_DEFAULT);
 
     $requete->execute($colonnes);
     $id = (int) $requete->fetchColumn();
@@ -228,36 +231,21 @@ function remplacerRoles(PDO $pdo, int $id, array $roleIds): void
     }
 }
 
-function trouverPersonnelParIdentifiant(PDO $pdo, string $identifiant): ?array
+/** Les droits ne sont pas chargés ici : ils le sont à chaque requête par chargerUtilisateur(). */
+function compteParIdentifiant(PDO $pdo, string $identifiant): ?array
 {
-    $requete = $pdo->prepare('SELECT * FROM personnel WHERE LOWER(TRIM(identifiant_scientifique)) = LOWER(TRIM(:id)) LIMIT 1');
-    $requete->execute(['id' => $identifiant]);
-    $personnel = $requete->fetch();
+    $requete = $pdo->prepare(
+        'SELECT id, est_actif, password_hash FROM personnel
+         WHERE LOWER(TRIM(identifiant_scientifique)) = LOWER(TRIM(:identifiant))
+         ORDER BY id LIMIT 1'
+    );
+    $requete->execute(['identifiant' => $identifiant]);
+    return $requete->fetch() ?: null;
+}
 
-    if (!$personnel) {
-        return null;
-    }
-
-    // Récupérer les codes des rôles propres (titulaires)
-    $reqRoles = $pdo->prepare('
-        SELECT r.code 
-        FROM role r 
-        JOIN personnel_role pr ON pr.role_id = r.id 
-        WHERE pr.personnel_id = :id
-    ');
-    $reqRoles->execute(['id' => $personnel['id']]);
-    $personnel['roles_titulaires'] = $reqRoles->fetchAll(PDO::FETCH_COLUMN);
-
-    // Récupérer toutes les permissions associées à ses rôles
-    $reqPerms = $pdo->prepare('
-        SELECT DISTINCT p.code 
-        FROM permission p 
-        JOIN role_permission rp ON rp.permission_id = p.id 
-        JOIN personnel_role pr ON pr.role_id = rp.role_id 
-        WHERE pr.personnel_id = :id
-    ');
-    $reqPerms->execute(['id' => $personnel['id']]);
-    $personnel['permissions'] = $reqPerms->fetchAll(PDO::FETCH_COLUMN);
-
-    return $personnel;
+/** Remplace le hachage d'un mot de passe (mise à niveau d'un ancien algorithme ou d'un coût trop faible). */
+function remplacerHashMotDePasse(PDO $pdo, int $id, string $hash): void
+{
+    $requete = $pdo->prepare('UPDATE personnel SET password_hash = :hash WHERE id = :id');
+    $requete->execute(['hash' => $hash, 'id' => $id]);
 }

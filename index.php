@@ -48,7 +48,7 @@ try {
         if ($moi === null) {
             rediriger('connexion');
         }
-        erreur(403, "Vous n'avez pas les droits nécessaires pour accéder à cette page.");
+        erreur(403, messageRefus($pdo, $droit));
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValide()) {
