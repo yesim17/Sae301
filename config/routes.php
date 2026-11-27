@@ -34,10 +34,11 @@ return [
     'grille'               => ['droits', 'pageGrille', 'titulaire:ADMIN_FONCTIONNEL'],
 
     'campagnes'            => ['campagne', 'pageCampagnes', 'CAMPAGNE_CREATE'],
-    'comparaison'          => ['comparaison', 'pageComparaison', 'ACTIVITE_VALIDATE'],
+    // Contenu scientifique : jamais accordé au gestionnaire RH (voir model/droits.php).
+    'comparaison'          => ['comparaison', 'pageComparaison', 'ACTIVITE_COMPARE'],
     'campagne-cloturer'    => ['campagne', 'cloturerCampagne', 'CAMPAGNE_CREATE'],
 
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
-    'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'connecte'],
+    'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
 ];

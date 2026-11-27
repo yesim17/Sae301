@@ -105,6 +105,7 @@ p { margin: 0 0 .5rem; }
 .aide { color: var(--texte-doux); font-size: .9rem; }
 .connexion { max-width: 420px; margin: 3rem auto; }
 .connexion select { margin-bottom: 1rem; }
+.case-verrouillee { color: var(--texte-doux); font-size: .85rem; }
 .erreur-page { max-width: 560px; margin: 3rem auto; }
 .code-erreur { color: var(--texte-doux); font-size: .9rem; }
 .vide { text-align: center; padding: 2rem 1rem; }
@@ -127,7 +128,7 @@ p { margin: 0 0 .5rem; }
 
 /* Formulaires */
 label, legend { display: block; margin-bottom: .25rem; font-weight: 600; }
-input[type="text"], input[type="search"], input[type="number"], input[type="date"],
+input[type="text"], input[type="password"], input[type="search"], input[type="number"], input[type="date"],
 input[type="datetime-local"], select, textarea {
     width: 100%;
     padding: .5rem .6rem;

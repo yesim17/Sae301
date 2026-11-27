@@ -3,10 +3,69 @@
 // Grille de permissions (rôles x permissions) et délégations temporaires.
 
 /**
+ * Règle fixe, qui ne dépend pas de la grille : le titulaire de l'un de ces rôles (gestionnaire RH)
+ * n'accède jamais au contenu scientifique des activités, même s'il détient un autre rôle
+ * ou reçoit une délégation qui le permettrait.
+ */
+const ROLES_SANS_CONTENU_SCIENTIFIQUE = ['RESPONSABLE_RH'];
+
+/** Permissions qui ouvrent l'accès au contenu scientifique des activités. */
+const PERMISSIONS_SCIENTIFIQUES = ['ACTIVITE_COMPARE'];
+
+/** Vrai si la case de la grille est interdite par la règle ci-dessus (elle ne peut pas être cochée). */
+function caseInterdite(string $codeRole, string $codePermission): bool
+{
+    return in_array($codeRole, ROLES_SANS_CONTENU_SCIENTIFIQUE, true)
+        && in_array($codePermission, PERMISSIONS_SCIENTIFIQUES, true);
+}
+
+/**
+ * Applique la règle du contenu scientifique aux droits calculés d'une personne.
+ * Ajoute la clé 'acces_scientifique' et retire les permissions scientifiques si besoin.
+ */
+function appliquerRegleScientifique(array $personnel): array
+{
+    $personnel['acces_scientifique'] = !array_intersect($personnel['roles_titulaires'], ROLES_SANS_CONTENU_SCIENTIFIQUE);
+    if (!$personnel['acces_scientifique']) {
+        $personnel['permissions'] = array_values(array_diff($personnel['permissions'], PERMISSIONS_SCIENTIFIQUES));
+    }
+    return $personnel;
+}
+
+/**
+ * Message affiché quand une page est refusée : il nomme le droit manquant et indique quoi faire.
+ * $droit suit le format de config/routes.php.
+ */
+function messageRefus(PDO $pdo, string $droit): string
+{
+    if (strpos($droit, 'titulaire:') === 0) {
+        $code = substr($droit, strlen('titulaire:'));
+        $requete = $pdo->prepare('SELECT libelle FROM role WHERE code = :code');
+        $requete->execute(['code' => $code]);
+        $libelle = $requete->fetchColumn() ?: $code;
+        return "Accès refusé : cette page est réservée aux titulaires du rôle « $libelle ». "
+            . 'Un rôle reçu par délégation ne suffit pas.';
+    }
+
+    $requete = $pdo->prepare('SELECT libelle FROM permission WHERE code = :code');
+    $requete->execute(['code' => $droit]);
+    $libelle = $requete->fetchColumn() ?: $droit;
+
+    $utilisateur = moi();
+    if (in_array($droit, PERMISSIONS_SCIENTIFIQUES, true) && $utilisateur !== null && !$utilisateur['acces_scientifique']) {
+        return "Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique des activités "
+            . "(permission « $libelle »).";
+    }
+    return "Action refusée : la matrice des droits n'accorde pas la permission « $libelle » à votre rôle. "
+        . "Demandez-la à un administrateur fonctionnel, ou une délégation à un collègue qui la détient.";
+}
+
+/**
  * Charge un personnel actif avec ses droits effectifs : ceux de ses rôles,
  * plus ceux des délégations en cours. Renvoie null si le profil est absent ou désactivé.
  *
  * Une délégation ne compte que si le donneur est actif et détient encore le rôle.
+ * La règle du contenu scientifique est appliquée en dernier : aucune source de droits n'y échappe.
  */
 function chargerUtilisateur(PDO $pdo, int $id): ?array
 {
@@ -49,7 +108,7 @@ function chargerUtilisateur(PDO $pdo, int $id): ?array
             $personnel['permissions'][] = $ligne['permission'];
         }
     }
-    return $personnel;
+    return appliquerRegleScientifique($personnel);
 }
 
 // ---------- Grille de permissions ----------
@@ -59,12 +118,23 @@ function permissions(PDO $pdo): array
     return $pdo->query('SELECT id, code, libelle FROM permission ORDER BY libelle')->fetchAll();
 }
 
-/** Renvoie les cases cochées de la grille, sous la forme ['idRole-idPermission' => true]. */
+/**
+ * Renvoie les cases cochées de la grille, sous la forme ['idRole-idPermission' => true].
+ * Une case interdite n'est jamais renvoyée, même si elle a été insérée directement en base.
+ */
 function casesGrille(PDO $pdo): array
 {
     $cases = [];
-    foreach ($pdo->query('SELECT role_id, permission_id FROM role_permission') as $ligne) {
-        $cases[$ligne['role_id'] . '-' . $ligne['permission_id']] = true;
+    $lignes = $pdo->query(
+        'SELECT rp.role_id, rp.permission_id, r.code AS role, p.code AS permission
+         FROM role_permission rp
+         JOIN role r ON r.id = rp.role_id
+         JOIN permission p ON p.id = rp.permission_id'
+    );
+    foreach ($lignes as $ligne) {
+        if (!caseInterdite($ligne['role'], $ligne['permission'])) {
+            $cases[$ligne['role_id'] . '-' . $ligne['permission_id']] = true;
+        }
     }
     return $cases;
 }
