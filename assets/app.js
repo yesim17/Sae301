@@ -49,11 +49,29 @@
             }
         });
 
+        // En mode "collective", seuls les types collectifs (data-collectif) restent proposés :
+        // projet de recherche, événement scientifique, plateforme, encadrement partagé.
+        // Un type devenu indisponible est désélectionné. Le serveur refait ce contrôle.
+        function filtrerTypes(collective) {
+            Array.from(selectType.options).forEach(function (option) {
+                const proposee = option.value === '' || !collective || option.dataset.collectif === '1';
+                option.hidden = !proposee;
+                option.disabled = !proposee;
+            });
+            if (selectType.selectedOptions.length > 0 && selectType.selectedOptions[0].disabled) {
+                selectType.value = '';
+                afficherChampsDuType();
+            }
+        }
+        const modeCoche = formulaire.querySelector('input[name="mode"]:checked');
+        filtrerTypes(modeCoche !== null && modeCoche.value === 'collective');
+
         // Passer de "individuelle" à "collective" active l'onglet des co-participants.
         formulaire.querySelectorAll('input[name="mode"]').forEach(function (bouton) {
             bouton.addEventListener('change', function () {
                 const collective = bouton.value === 'collective' && bouton.checked;
                 ongletCo.disabled = !collective;
+                filtrerTypes(collective);
                 if (collective) {
                     if (liste.children.length === 0) {
                         ajouterLigne();

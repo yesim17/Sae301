@@ -75,7 +75,12 @@
                 </div>
                 <div class="champ">
                     <label for="ajout-role">Rôle <span class="requis">*</span></label>
-                    <input type="text" id="ajout-role" name="role" maxlength="100">
+                    <select id="ajout-role" name="role">
+                        <option value="">Choisir un rôle</option>
+                        <?php foreach (ROLES_PARTICIPATION as $role): ?>
+                            <option value="<?= e($role) ?>"><?= e($role) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 <button type="submit" class="bouton">Ajouter</button>
             </form>

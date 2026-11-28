@@ -59,6 +59,10 @@ const CHAMPS_PAR_TYPE = [
         'type_dossier' => ['libelle' => 'Type de dossier évalué', 'format' => 'texte', 'obligatoire' => true],
         'reference'    => ['libelle' => 'Référence ou organisme mandataire', 'format' => 'texte', 'obligatoire' => false],
     ],
+    'ENCADR_PARTAGE' => [
+        'personne_encadree'  => ['libelle' => 'Personne ou projet encadré', 'format' => 'texte', 'obligatoire' => true],
+        'nature_encadrement' => ['libelle' => "Nature de l'encadrement (thèse, stage, projet)", 'format' => 'texte', 'obligatoire' => false],
+    ],
 ];
 
 /** Colonnes autorisées pour le tri (liste blanche : ces valeurs vont directement dans le SQL). */

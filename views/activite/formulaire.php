@@ -36,8 +36,9 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
             <label for="type_activite_id">Type d'activité <span class="requis">*</span></label>
             <select id="type_activite_id" name="type_activite_id">
                 <option value="">Choisir dans le catalogue</option>
+                <?php // data-collectif : seuls ces types restent proposés en mode « collective » (assets/app.js). ?>
                 <?php foreach ($types as $type): ?>
-                    <option value="<?= (int) $type['id'] ?>"<?= $valeurs['type_activite_id'] === (int) $type['id'] ? ' selected' : '' ?>><?= e($type['libelle']) ?></option>
+                    <option value="<?= (int) $type['id'] ?>"<?= !empty($type['est_collectif']) ? ' data-collectif="1"' : '' ?><?= $valeurs['type_activite_id'] === (int) $type['id'] ? ' selected' : '' ?>><?= e($type['libelle']) ?></option>
                 <?php endforeach; ?>
             </select>
             <?= $erreurChamp('type_activite_id') ?>

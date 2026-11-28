@@ -11,5 +11,6 @@
     <include file="changelogs/03-historique-statut.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/03-relances.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/04-securite-acces.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/05-activite-collective.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

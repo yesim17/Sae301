@@ -16,8 +16,8 @@
         <label for="participant-<?= e($index) ?>-role">Rôle <span class="requis">*</span></label>
         <select id="participant-<?= e($index) ?>-role" name="participants[<?= e($index) ?>][role]">
             <option value="">Choisir un rôle</option>
-            <?php foreach ($roles as $codeRole => $libelleRole): ?>
-                <option value="<?= e($codeRole) ?>"<?= ($ligne['role'] ?? '') === $codeRole ? ' selected' : '' ?>><?= e($libelleRole) ?></option>
+            <?php foreach (ROLES_PARTICIPATION as $role): ?>
+                <option value="<?= e($role) ?>"<?= ($ligne['role'] ?? '') === $role ? ' selected' : '' ?>><?= e($role) ?></option>
             <?php endforeach; ?>
         </select>
     </div>
