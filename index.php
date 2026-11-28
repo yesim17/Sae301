@@ -11,7 +11,8 @@ require_once __DIR__ . '/config/connexion.php';
 require_once __DIR__ . '/config/helpers.php';
 require_once __DIR__ . '/model/droits.php';
 require_once __DIR__ . '/model/participation.php';
-require_once __DIR__ . '/model/personnel.php'; 
+require_once __DIR__ . '/model/personnel.php';
+require_once __DIR__ . '/model/journal.php';
 
 // Même fuseau pour PHP et PostgreSQL : les dates de délégation sont saisies en heure française.
 date_default_timezone_set('Europe/Paris');
@@ -23,6 +24,11 @@ $nbAlertes = 0;
 $page = '';
 
 try {
+    // Tant que la personne connectée n'est pas chargée, les actions sont tracées comme automatiques.
+    definirAuteurJournal($pdo, null);
+    // Les entrées du journal plus anciennes que la durée de conservation sont supprimées.
+    purgerJournal($pdo);
+
     // Les délégations arrivées à échéance sont révoquées à chaque requête.
     revoquerDelegationsEchues($pdo);
 
@@ -34,6 +40,8 @@ try {
             flash('erreur', 'Votre profil a été désactivé : vous avez été déconnecté.');
         } else {
             $nbAlertes = compterAlertesNonLues($pdo, $moi['id']);
+            // À partir d'ici, toute création, modification ou suppression est attribuée à cette personne.
+            definirAuteurJournal($pdo, (int) $moi['id']);
         }
     }
 

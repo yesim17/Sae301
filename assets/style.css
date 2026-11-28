@@ -228,6 +228,12 @@ tbody th { font-weight: 400; }
 .fiche dd { margin: 0; }
 .texte-libre { white-space: pre-line; }
 
+/* Journal des actions et page « Données personnelles » */
+.details-journal { margin: 0; padding-left: 1rem; font-size: .85rem; overflow-wrap: anywhere; }
+.texte-information ul { padding-left: 1.25rem; }
+.texte-information li { margin-bottom: .35rem; }
+.pied-de-page { max-width: 1100px; margin: 0 auto; padding: 0 1rem 2rem; text-align: center; font-size: .9rem; }
+
 /* Alertes */
 .alerte-non-lue { border-left: 4px solid var(--accent); }
 .alerte-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
