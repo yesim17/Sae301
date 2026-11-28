@@ -151,6 +151,9 @@ function pageFormulairePersonnel(PDO $pdo): void
         'roles' => $roles,
         'gereRoles' => $gereRoles,
         'rolesCoches' => $rolesCoches,
+        // Historique affiché sous le formulaire : rien n'est jamais effacé, même après désactivation.
+        'historiqueStatuts' => $profil !== null ? historiqueStatuts($pdo, $id) : [],
+        'historiqueNomsUsage' => $profil !== null ? historiqueNomsUsage($pdo, $id) : [],
     ]);
 }
 

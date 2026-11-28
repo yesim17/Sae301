@@ -2,13 +2,22 @@
 // model/personnel.php
 // Profils du personnel. Aucune fonction ne supprime de profil : la désactivation conserve l'historique.
 
-/** Statuts proposés dans le formulaire. Liste à ajuster selon les règles métier du client. */
+/**
+ * Statuts du laboratoire, tels que le sujet les liste (§3, acteur « Personnel »).
+ * Un profil existant garde son statut actuel même s'il n'est pas dans cette liste
+ * (voir statutsProposes() dans controller/personnel.php).
+ */
 const STATUTS_PERSONNEL = [
-    'Enseignant-chercheur',
-    'Enseignant',
     'Doctorant',
-    'Vacataire',
-    'BIATSS',
+    'Post-doctorant',
+    'Chargé de recherche',
+    'Directeur de recherche',
+    'Professeur des universités',
+    'Maître de conférences',
+    'Titulaire de chaire',
+    'Ingénieur de recherche',
+    "Ingénieur d'études",
+    'Technicien',
 ];
 
 function listerPersonnels(PDO $pdo): array
@@ -141,6 +150,52 @@ function enregistrerStatut(PDO $pdo, int $personnelId, string $nouveauStatut, bo
     $requete->execute(['personnel' => $personnelId, 'statut' => $nouveauStatut]);
 }
 
+/**
+ * Ouvre une période de nom d'usage dans l'historique (null = la personne utilise son nom de naissance).
+ * Avec $changement, la période encore ouverte (nom d'usage actuel) est d'abord clôturée à la date du jour :
+ * l'ancien nom d'usage n'est jamais effacé.
+ */
+function enregistrerNomUsage(PDO $pdo, int $personnelId, ?string $nomUsage, bool $changement = false): void
+{
+    if ($changement) {
+        $requete = $pdo->prepare(
+            'UPDATE personnel_nom_usage_historique SET date_fin = CURRENT_DATE
+             WHERE personnel_id = :personnel AND date_fin IS NULL'
+        );
+        $requete->execute(['personnel' => $personnelId]);
+    }
+
+    $requete = $pdo->prepare(
+        'INSERT INTO personnel_nom_usage_historique (personnel_id, nom_usage, date_debut)
+         VALUES (:personnel, :nom_usage, CURRENT_DATE)'
+    );
+    $requete->execute(['personnel' => $personnelId, 'nom_usage' => $nomUsage]);
+}
+
+/** Périodes de statut d'un profil, de la plus récente à la plus ancienne (date_fin null = en cours). */
+function historiqueStatuts(PDO $pdo, int $personnelId): array
+{
+    $requete = $pdo->prepare(
+        'SELECT statut, date_debut, date_fin FROM personnel_statut_historique
+         WHERE personnel_id = :personnel
+         ORDER BY date_debut DESC, id DESC'
+    );
+    $requete->execute(['personnel' => $personnelId]);
+    return $requete->fetchAll();
+}
+
+/** Périodes de nom d'usage d'un profil, de la plus récente à la plus ancienne (date_fin null = en cours). */
+function historiqueNomsUsage(PDO $pdo, int $personnelId): array
+{
+    $requete = $pdo->prepare(
+        'SELECT nom_usage, date_debut, date_fin FROM personnel_nom_usage_historique
+         WHERE personnel_id = :personnel
+         ORDER BY date_debut DESC, id DESC'
+    );
+    $requete->execute(['personnel' => $personnelId]);
+    return $requete->fetchAll();
+}
+
 /** Mot de passe donné à un nouveau profil. Seul son hachage est enregistré en base. */
 const MOT_DE_PASSE_INITIAL = '1234';
 
@@ -159,12 +214,17 @@ function creerPersonnel(PDO $pdo, array $d, array $roleIds): int
 
     $requete->execute($colonnes);
     $id = (int) $requete->fetchColumn();
+    // On libère le résultat avant de valider la transaction (obligatoire avec SQLite, utilisé par les tests).
+    $requete->closeCursor();
+    // Le profil démarre avec une période ouverte pour son statut et pour son nom d'usage.
     enregistrerStatut($pdo, $id, $colonnes['statut']);
+    enregistrerNomUsage($pdo, $id, $colonnes['nom_usage']);
 
     // Si aucun rôle n'a été coché, attribuer le rôle PERSONNEL par défaut
     if (empty($roleIds)) {
         $reqRoleDefaut = $pdo->query("SELECT id FROM role WHERE code = 'PERSONNEL' LIMIT 1");
         $idRolePersonnel = $reqRoleDefaut->fetchColumn();
+        $reqRoleDefaut->closeCursor();
         if ($idRolePersonnel) {
             $roleIds = [(int) $idRolePersonnel];
         }
@@ -181,9 +241,12 @@ function modifierPersonnel(PDO $pdo, int $id, array $d, ?array $roleIds): void
 {
     $pdo->beginTransaction();
 
-    $ancien = $pdo->prepare('SELECT statut FROM personnel WHERE id = :id');
+    $ancien = $pdo->prepare('SELECT statut, nom_usage FROM personnel WHERE id = :id');
     $ancien->execute(['id' => $id]);
-    $statutPrecedent = (string) $ancien->fetchColumn();
+    $precedent = $ancien->fetch() ?: ['statut' => '', 'nom_usage' => null];
+    $ancien->closeCursor();
+    $statutPrecedent = (string) $precedent['statut'];
+    $nomUsagePrecedent = $precedent['nom_usage'];
 
     $colonnes = colonnesPersonnel($d);
     $requete = $pdo->prepare(
@@ -198,6 +261,12 @@ function modifierPersonnel(PDO $pdo, int $id, array $d, ?array $roleIds): void
     // choisissable pour une période rétroactive qu'il justifie.
     if ($statutPrecedent !== '' && trim($statutPrecedent) !== $colonnes['statut']) {
         enregistrerStatut($pdo, $id, $colonnes['statut'], true);
+    }
+
+    // Un changement de nom d'usage clôt la période en cours : l'ancien nom reste dans l'historique.
+    // (null et chaîne vide veulent dire la même chose : pas de nom d'usage.)
+    if (trim((string) $nomUsagePrecedent) !== (string) $colonnes['nom_usage']) {
+        enregistrerNomUsage($pdo, $id, $colonnes['nom_usage'], true);
     }
 
     if ($roleIds !== null) {
