@@ -9,8 +9,30 @@
  */
 const ROLES_SANS_CONTENU_SCIENTIFIQUE = ['RESPONSABLE_RH'];
 
-/** Permissions qui ouvrent l'accès au contenu scientifique des activités. */
-const PERMISSIONS_SCIENTIFIQUES = ['ACTIVITE_COMPARE'];
+/**
+ * Permissions qui ouvrent l'accès au contenu scientifique des activités.
+ * Le journal en fait partie : il conserve les anciennes valeurs des activités.
+ */
+const PERMISSIONS_SCIENTIFIQUES = ['ACTIVITE_COMPARE', 'JOURNAL_VIEW'];
+
+/** Message affiché au gestionnaire RH quand une page lui montrerait le contenu scientifique d'une activité. */
+function messageContenuScientifiqueRefuse(): string
+{
+    return "Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique des activités.";
+}
+
+/**
+ * Structure dont la personne peut consulter les activités collectives (page détail d'une activité).
+ * Renvoie null pour le gestionnaire RH : il ne voit alors que les activités qu'il a lui-même
+ * déclarées ou auxquelles il participe, jamais celles de ses collègues.
+ */
+function structureConsultable(array $utilisateur): ?int
+{
+    if (!$utilisateur['acces_scientifique'] || $utilisateur['structure_id'] === null) {
+        return null;
+    }
+    return (int) $utilisateur['structure_id'];
+}
 
 /** Vrai si la case de la grille est interdite par la règle ci-dessus (elle ne peut pas être cochée). */
 function caseInterdite(string $codeRole, string $codePermission): bool
@@ -53,8 +75,7 @@ function messageRefus(PDO $pdo, string $droit): string
 
     $utilisateur = moi();
     if (in_array($droit, PERMISSIONS_SCIENTIFIQUES, true) && $utilisateur !== null && !$utilisateur['acces_scientifique']) {
-        return "Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique des activités "
-            . "(permission « $libelle »).";
+        return rtrim(messageContenuScientifiqueRefuse(), '.') . " (permission « $libelle »).";
     }
     return "Action refusée : la matrice des droits n'accorde pas la permission « $libelle » à votre rôle. "
         . "Demandez-la à un administrateur fonctionnel, ou une délégation à un collègue qui la détient.";
@@ -139,13 +160,30 @@ function casesGrille(PDO $pdo): array
     return $cases;
 }
 
-/** Remplace la grille. $cases est une liste de couples [idRole, idPermission] déjà vérifiés. */
+/**
+ * Remplace la grille. $cases est une liste de couples [idRole, idPermission] déjà vérifiés.
+ * Seules les cases réellement décochées sont supprimées et seules les nouvelles sont ajoutées :
+ * le journal montre ainsi exactement ce qui a changé, et non toute la grille à chaque enregistrement.
+ */
 function enregistrerGrille(PDO $pdo, array $cases): void
 {
-    $pdo->beginTransaction();
-    $pdo->exec('DELETE FROM role_permission');
-    $insertion = $pdo->prepare('INSERT INTO role_permission (role_id, permission_id) VALUES (:role, :permission)');
+    $voulues = [];
     foreach ($cases as [$role, $permission]) {
+        $voulues[(int) $role . '-' . (int) $permission] = [(int) $role, (int) $permission];
+    }
+
+    $pdo->beginTransaction();
+    $existantes = [];
+    foreach ($pdo->query('SELECT role_id, permission_id FROM role_permission') as $ligne) {
+        $existantes[(int) $ligne['role_id'] . '-' . (int) $ligne['permission_id']] = [(int) $ligne['role_id'], (int) $ligne['permission_id']];
+    }
+
+    $suppression = $pdo->prepare('DELETE FROM role_permission WHERE role_id = :role AND permission_id = :permission');
+    foreach (array_diff_key($existantes, $voulues) as [$role, $permission]) {
+        $suppression->execute(['role' => $role, 'permission' => $permission]);
+    }
+    $insertion = $pdo->prepare('INSERT INTO role_permission (role_id, permission_id) VALUES (:role, :permission)');
+    foreach (array_diff_key($voulues, $existantes) as [$role, $permission]) {
         $insertion->execute(['role' => $role, 'permission' => $permission]);
     }
     $pdo->commit();

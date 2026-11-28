@@ -13,6 +13,8 @@
 return [
     'connexion'            => ['auth', 'pageConnexion', 'public'],
     'deconnexion'          => ['auth', 'deconnexion', 'connecte'],
+    // Information RGPD : lisible par tous, même sans être connecté.
+    'donnees-personnelles' => ['donnees', 'pageDonneesPersonnelles', 'public'],
 
     'activites'            => ['activite', 'pageMesActivites', 'connecte'],
     'soumettre'            => ['activite', 'soumettreSelection', 'ACTIVITE_CREATE'],
@@ -32,6 +34,8 @@ return [
     'delegations'          => ['droits', 'pageDelegations', 'connecte'],
     'delegation-revoquer'  => ['droits', 'annulerDelegation', 'connecte'],
     'grille'               => ['droits', 'pageGrille', 'titulaire:ADMIN_FONCTIONNEL'],
+    // Contient d'anciennes valeurs d'activités : jamais accordé au gestionnaire RH (voir model/droits.php).
+    'journal'              => ['journal', 'pageJournal', 'JOURNAL_VIEW'],
 
     'campagnes'            => ['campagne', 'pageCampagnes', 'CAMPAGNE_CREATE'],
     // Contenu scientifique : jamais accordé au gestionnaire RH (voir model/droits.php).

@@ -70,6 +70,11 @@ function pageFormulairePersonnel(PDO $pdo): void
         if ($profil === null) {
             erreur(404, "Ce profil n'existe pas.");
         }
+        // Ouvrir le profil d'une autre personne, c'est consulter une donnée individuelle : on la trace.
+        // (Un enregistrement est déjà tracé par la base, avec la valeur précédente.)
+        if ($_SERVER['REQUEST_METHOD'] === 'GET' && $id !== (int) moi()['id']) {
+            journaliserConsultation($pdo, (int) moi()['id'], 'personnel', $id);
+        }
     }
 
     $structures = structures($pdo);

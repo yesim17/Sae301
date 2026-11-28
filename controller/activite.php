@@ -288,12 +288,21 @@ function pageDetail(PDO $pdo): void
 {
     $utilisateur = moi();
     $id = idDepuis(get('id'));
-    $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], $utilisateur['structure_id']);
+    // Le gestionnaire RH ne voit pas les activités collectives de sa structure (contenu scientifique) :
+    // structureConsultable() renvoie null pour lui.
+    $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], structureConsultable($utilisateur));
     if ($activite === null) {
+        if (!$utilisateur['acces_scientifique']) {
+            erreur(403, messageContenuScientifiqueRefuse());
+        }
         erreur(404, "Cette activité n'existe pas ou vous n'y avez pas accès.");
     }
 
     $estDeclarant = (int) $activite['personnel_id'] === (int) $utilisateur['id'];
+    // Ouvrir l'activité d'un collègue, c'est consulter une donnée individuelle : on la trace.
+    if (!$estDeclarant) {
+        journaliserConsultation($pdo, (int) $utilisateur['id'], 'activite', $id);
+    }
     afficher('activite/detail', [
         'activite' => $activite,
         'participants' => participantsDesActivites($pdo, [$id])[$id] ?? [],

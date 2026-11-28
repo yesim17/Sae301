@@ -221,12 +221,21 @@ function rolesDuPersonnel(PDO $pdo, int $id): array
     return array_map('intval', $requete->fetchAll(PDO::FETCH_COLUMN));
 }
 
+/**
+ * Donne exactement les rôles $roleIds au profil. Seuls les rôles retirés sont supprimés et seuls
+ * les nouveaux sont ajoutés : le journal ne montre que les vrais changements.
+ */
 function remplacerRoles(PDO $pdo, int $id, array $roleIds): void
 {
-    $requete = $pdo->prepare('DELETE FROM personnel_role WHERE personnel_id = :id');
-    $requete->execute(['id' => $id]);
+    $voulus = array_unique(array_map('intval', $roleIds));
+    $actuels = rolesDuPersonnel($pdo, $id);
+
+    $suppression = $pdo->prepare('DELETE FROM personnel_role WHERE personnel_id = :id AND role_id = :role');
+    foreach (array_diff($actuels, $voulus) as $roleId) {
+        $suppression->execute(['id' => $id, 'role' => $roleId]);
+    }
     $insertion = $pdo->prepare('INSERT INTO personnel_role (personnel_id, role_id) VALUES (:id, :role)');
-    foreach ($roleIds as $roleId) {
+    foreach (array_diff($voulus, $actuels) as $roleId) {
         $insertion->execute(['id' => $id, 'role' => $roleId]);
     }
 }

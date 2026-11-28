@@ -1,0 +1,119 @@
+US-01 — Traçabilité, page « Données personnelles », accès du gestionnaire RH
+===========================================================================
+
+Ce que ça ajoute
+----------------
+1. Journal des actions (critère 3 de la US-01)
+   - Toute création, modification ou suppression dans les tables métier est enregistrée
+     automatiquement, avec l'auteur, la date et la valeur précédente.
+   - C'est fait par des déclencheurs PostgreSQL (bddliquibase/changelogs/06-journal.sql) :
+     impossible d'oublier un cas, même dans un futur contrôleur.
+   - L'auteur est transmis à PostgreSQL au début de chaque requête (index.php → definirAuteurJournal).
+   - Le hachage du mot de passe n'est jamais recopié dans le journal.
+   - Le journal ne peut pas être modifié ; ses entrées sont supprimées automatiquement au bout d'un an.
+   - Nouvelle page « Journal » (menu), réservée à l'administrateur fonctionnel (permission JOURNAL_VIEW).
+
+2. Consultations tracées
+   - Ouvrir le profil d'une autre personne, ou l'activité d'un collègue, ajoute une ligne
+     « Consultation » dans le journal.
+
+3. Page « Données personnelles »
+   - Lien en bas de chaque page, lisible même sans être connecté.
+   - Finalité du traitement, données traitées, qui y a accès, durées de conservation, droits.
+
+4. Gestionnaire RH : plus aucun accès au contenu scientifique
+   - Avant, il pouvait ouvrir une activité collective d'un collègue de sa structure
+     (index.php?page=activite&id=…). C'est maintenant refusé, avec un message explicite.
+   - Le journal lui est aussi interdit (il contient d'anciennes valeurs d'activités).
+
+5. Grille des droits et rôles d'un profil : on n'enregistre plus que ce qui change réellement,
+   pour que le journal montre les vrais changements.
+
+
+AVANT DE COPIER : vérifier qu'on part du bon code
+-------------------------------------------------
+Ces fichiers ont été préparés à partir du commit 32ba397 de main.
+
+    cd C:\Dev\sae301
+    git switch main
+    git pull
+    git log -1 --format=%h
+
+La dernière commande doit afficher 32ba397.
+Si elle affiche autre chose, quelqu'un a poussé entre-temps : NE COPIEZ PAS, demandez une
+nouvelle version des fichiers (sinon vous risquez d'écraser son travail).
+
+
+Installer
+---------
+1. Créer la branche :
+       git switch -c us-01-tracabilite
+
+2. Copier les fichiers :
+   extraire le zip, ouvrir le dossier « sae301 » qu'il contient, tout sélectionner,
+   copier dans C:\Dev\sae301 et accepter « Remplacer les fichiers ».
+
+3. Vérifier :
+       git status
+   Doivent apparaître : 10 fichiers modifiés (« modified ») et 8 nouveaux (06-journal.sql, controller/donnees.php,
+   controller/journal.php, model/journal.php, views/donnees/, views/journal/, 2 tests).
+
+4. Mettre la base à jour : lancer « liquibase update » comme d'habitude.
+   OBLIGATOIRE : sans la table journal, le site affiche une erreur SQL.
+
+
+Tester
+------
+Tests automatiques :
+    composer install
+    php vendor/bin/phpunit
+Résultat attendu : OK, 81 tests (18 nouveaux).
+JournalPostgresTest utilise votre vraie base (config/param.php), dans une transaction annulée
+à la fin : il ne laisse rien en base. Si la base n'est pas joignable, il est ignoré.
+
+Tests à la main (mot de passe 1234 pour les comptes de test) :
+  - Sans être connecté : lien « Données personnelles » en bas de la page de connexion → la page s'ouvre.
+  - Compte administrateur de test : le menu « Journal » apparaît.
+    Modifier le nom d'usage d'un profil → dans Journal, une ligne « Modification »
+    avec l'ancienne et la nouvelle valeur.
+    Ouvrir le profil d'un collègue → une ligne « Consultation ».
+  - SMARTIN2026 (gestionnaire RH) : pas de menu « Journal » ;
+    index.php?page=journal → « Accès refusé » ;
+    l'activité d'un collègue → « Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique… ».
+  - JDUPONT2026 (personnel) : ouvre ses propres activités normalement.
+
+
+Enregistrer et pousser
+----------------------
+    git add -A
+    git status
+(vérifier que config/param.php n'est PAS dans « Changes to be committed » ;
+ s'il y est : git restore --staged config/param.php)
+
+    git commit -m "US-01 : journal des actions et des consultations, page Données personnelles, accès RH restreint"
+    git push -u origin us-01-tracabilite
+
+Puis sur GitHub : ouvrir une pull request de us-01-tracabilite vers main,
+et demander à un autre membre de la relire avant de fusionner.
+
+
+À savoir expliquer à l'oral
+---------------------------
+- Pourquoi des déclencheurs PostgreSQL plutôt que du code PHP dans chaque contrôleur :
+  aucune modification ne peut échapper au journal.
+- Comment la base connaît l'auteur : set_config('sae.personnel_id', …) au début de chaque requête,
+  lu par la fonction journaliser_modification().
+- Pourquoi « - 'password_hash' » dans le déclencheur : le hachage ne doit jamais être recopié.
+- Pourquoi le journal est protégé (trg_proteger_journal) : une trace qu'on peut modifier ne prouve rien.
+- La règle RH : structureConsultable() renvoie null pour le gestionnaire RH, qui ne voit donc
+  que ses propres activités.
+
+
+À valider en équipe
+-------------------
+- Les durées de conservation affichées sur la page « Données personnelles »
+  (journal : 1 an ; profils et activités : jusqu'à l'évaluation HCERES qui couvre la dernière période
+  de présence). Ce sont des propositions : changez le texte si l'équipe décide autrement
+  (et DUREE_CONSERVATION_JOURNAL dans model/journal.php pour le journal).
+- Ce code a été préparé avec un outil d'IA générative : à mentionner dans la déclaration
+  d'usage de l'IA (§9 du sujet).
