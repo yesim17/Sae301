@@ -75,3 +75,63 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <a class="bouton bouton-secondaire" href="<?= e(lien('personnels')) ?>">Annuler</a>
     </div>
 </form>
+
+<?php if ($profil !== null): ?>
+    <?php // Historique du profil : un changement de statut ou de nom d'usage ne fait jamais disparaître l'ancienne valeur. ?>
+    <section class="carte">
+        <h2>Historique du profil</h2>
+        <?php if (!$profil['est_actif']): ?>
+            <p class="aide">Ce profil est désactivé : il n'est pas supprimé, et tout son historique est conservé.</p>
+        <?php endif; ?>
+
+        <h3>Statuts</h3>
+        <?php if (!$historiqueStatuts): ?>
+            <p class="aide">Aucun statut enregistré.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Statut</th><th scope="col">Du</th><th scope="col">Au</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($historiqueStatuts as $periode): ?>
+                            <tr>
+                                <td><?= e($periode['statut']) ?></td>
+                                <td><?= e(dateFr($periode['date_debut'])) ?></td>
+                                <td><?= $periode['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($periode['date_fin'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Noms d'usage</h3>
+        <?php if (!$historiqueNomsUsage): ?>
+            <p class="aide">Aucun nom d'usage enregistré.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Nom d'usage</th><th scope="col">Du</th><th scope="col">Au</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($historiqueNomsUsage as $periode): ?>
+                            <tr>
+                                <td>
+                                    <?php if ($periode['nom_usage'] === null || $periode['nom_usage'] === ''): ?>
+                                        <em>Aucun (nom de naissance)</em>
+                                    <?php else: ?>
+                                        <?= e($periode['nom_usage']) ?>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= e(dateFr($periode['date_debut'])) ?></td>
+                                <td><?= $periode['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($periode['date_fin'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>

@@ -25,6 +25,7 @@ const OBJETS_JOURNAL = [
     'personnel'                   => 'Profil',
     'personnel_role'              => "Rôle d'un profil",
     'personnel_statut_historique' => 'Historique de statut',
+    'personnel_nom_usage_historique' => "Historique de nom d'usage",
     'role'                        => 'Rôle',
     'permission'                  => 'Permission',
     'role_permission'             => 'Grille des droits',
