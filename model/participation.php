@@ -8,6 +8,19 @@ const STATUTS_PARTICIPATION = [
     'REFUSE'     => 'Refusé',
 ];
 
+/**
+ * Rôles proposés pour un co-participant, communs aux quatre types d'activités collectives.
+ * Le libellé est enregistré tel quel dans activite_participant.role (VARCHAR 100).
+ */
+const ROLES_PARTICIPATION = [
+    'Responsable',
+    'Co-responsable',
+    'Co-encadrant',
+    'Co-organisateur',
+    'Contributeur',
+    'Appui technique',
+];
+
 /** Ajoute un co-participant "en attente" et lui envoie une alerte. */
 function ajouterParticipant(
     PDO $pdo,

@@ -143,6 +143,12 @@ function validerActivite(array $v, array $types, array $structures, array $colle
     $type = typeChoisi($types, $v['type_activite_id']);
     if ($type === null) {
         $erreurs['type_activite_id'] = "Choisissez un type d'activité dans le catalogue.";
+    } elseif ($v['mode'] === 'collective' && empty($type['est_collectif'])) {
+        $collectifs = array_column(array_filter($types, function (array $t): bool {
+            return !empty($t['est_collectif']);
+        }), 'libelle');
+        $erreurs['type_activite_id'] = 'Une activité collective doit être de l\'un de ces types : '
+            . implode(', ', $collectifs) . '.';
     }
     if ($v['titre'] === '') {
         $erreurs['titre'] = 'Le titre est obligatoire.';
@@ -196,8 +202,8 @@ function validerParticipants(array $participants, array $collegues): array
             $erreurs['participant_' . $i] = $numero . 'cette personne est déjà dans la liste.';
         } elseif ($participant['role'] === '') {
             $erreurs['participant_' . $i] = $numero . 'le rôle est obligatoire.';
-        } elseif (tropLong($participant['role'], 100)) {
-            $erreurs['participant_' . $i] = $numero . 'le rôle ne doit pas dépasser 100 caractères.';
+        } elseif (!in_array($participant['role'], ROLES_PARTICIPATION, true)) {
+            $erreurs['participant_' . $i] = $numero . 'choisissez un rôle dans la liste.';
         }
         $dejaVus[] = $participant['personnel_id'];
     }
