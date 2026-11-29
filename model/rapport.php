@@ -283,10 +283,15 @@ const ANNEXES_CARRIERE = [
         'objet' => 'Cette annexe accompagne le dossier de qualification aux fonctions de maître de conférences. '
             . 'Elle récapitule les travaux de recherche, la diffusion scientifique et les activités d\'enseignement du doctorant.',
         'rubriques' => [
-            'Travaux de recherche' => ['PROJ_RECH', 'RECH'],
-            'Diffusion scientifique' => ['CONF_INVITE', 'PRES_SESSION', 'RELECTURE_ART'],
-            'Activités d\'enseignement et encadrement' => ['ENS', 'ENCADR_PARTAGE'],
-            'Responsabilités collectives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER', 'ADM'],
+            // Publications écrites, contrats et production technique : travaux de recherche.
+            'Travaux de recherche' => ['PROJ_RECH', 'RECH', 'PUBLI_ARTICLE', 'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE',
+                'PUBLI_PREPRINT', 'CONTRAT', 'LOGICIEL', 'JEU_DONNEES', 'BREVET'],
+            // Communications et rayonnement : diffusion.
+            'Diffusion scientifique' => ['CONF_INVITE', 'PRES_SESSION', 'RELECTURE_ART', 'PUBLI_COMM_ACTES',
+                'PUBLI_COMM_SANS_ACTES', 'EDITORIAL', 'INVITE_MOBILITE', 'VULGARISATION'],
+            'Activités d\'enseignement et encadrement' => ['ENS', 'ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE'],
+            'Responsabilités collectives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER', 'ADM',
+                'MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE'],
         ],
     ],
     'AVANCEMENT' => [
@@ -295,10 +300,12 @@ const ANNEXES_CARRIERE = [
         'objet' => 'Cette annexe accompagne le dossier d\'avancement des personnels techniques. '
             . 'Elle présente les missions techniques assurées et la participation à la vie du laboratoire.',
         'rubriques' => [
-            'Gestion de plateformes et appui technique' => ['GEST_PLAT', 'ADM'],
-            'Participation aux projets de recherche' => ['PROJ_RECH', 'RECH'],
+            'Gestion de plateformes et appui technique' => ['GEST_PLAT', 'ADM', 'LOGICIEL', 'JEU_DONNEES', 'BREVET'],
+            'Participation aux projets de recherche' => ['PROJ_RECH', 'RECH', 'CONTRAT', 'PUBLI_ARTICLE', 'PUBLI_COMM_ACTES',
+                'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE', 'PUBLI_PREPRINT', 'PUBLI_COMM_SANS_ACTES'],
             'Organisation d\'événements' => ['ORG_EVENT', 'PRES_SESSION'],
-            'Transmission des compétences' => ['ENS', 'ENCADR_PARTAGE'],
+            'Transmission des compétences' => ['ENS', 'ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE', 'VULGARISATION'],
+            'Responsabilités collectives' => ['MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE', 'COMITE_SELECT', 'EXP_DOSSIER'],
         ],
     ],
     'INDEMNITAIRE' => [
@@ -308,9 +315,12 @@ const ANNEXES_CARRIERE = [
             . 'Elle présente les activités par mission : enseignement, recherche, encadrement et responsabilités collectives.',
         'rubriques' => [
             'Enseignement' => ['ENS'],
-            'Recherche' => ['PROJ_RECH', 'RECH', 'CONF_INVITE', 'RELECTURE_ART'],
-            'Encadrement' => ['ENCADR_PARTAGE'],
-            'Responsabilités collectives et administratives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER', 'PRES_SESSION', 'ADM'],
+            'Recherche' => ['PROJ_RECH', 'RECH', 'CONF_INVITE', 'RELECTURE_ART', 'PUBLI_ARTICLE', 'PUBLI_COMM_ACTES',
+                'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE', 'PUBLI_PREPRINT', 'PUBLI_COMM_SANS_ACTES', 'CONTRAT', 'LOGICIEL',
+                'JEU_DONNEES', 'BREVET', 'EDITORIAL', 'INVITE_MOBILITE', 'VULGARISATION'],
+            'Encadrement' => ['ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE'],
+            'Responsabilités collectives et administratives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER',
+                'PRES_SESSION', 'ADM', 'MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE'],
         ],
     ],
 ];
