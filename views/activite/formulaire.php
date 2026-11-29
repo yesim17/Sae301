@@ -36,9 +36,13 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
             <label for="type_activite_id">Type d'activité <span class="requis">*</span></label>
             <select id="type_activite_id" name="type_activite_id">
                 <option value="">Choisir dans le catalogue</option>
-                <?php // data-collectif : seuls ces types restent proposés en mode « collective » (assets/app.js). ?>
-                <?php foreach ($types as $type): ?>
-                    <option value="<?= (int) $type['id'] ?>"<?= !empty($type['est_collectif']) ? ' data-collectif="1"' : '' ?><?= $valeurs['type_activite_id'] === (int) $type['id'] ? ' selected' : '' ?>><?= e($type['libelle']) ?></option>
+                <?php // Menu regroupé par catégorie. data-collectif : seuls ces types restent proposés en mode « collective » (assets/app.js). ?>
+                <?php foreach (typesParCategorie($types) as $categorie => $typesDeLaCategorie): ?>
+                    <optgroup label="<?= e($categorie) ?>">
+                        <?php foreach ($typesDeLaCategorie as $type): ?>
+                            <option value="<?= (int) $type['id'] ?>"<?= !empty($type['est_collectif']) ? ' data-collectif="1"' : '' ?><?= $valeurs['type_activite_id'] === (int) $type['id'] ? ' selected' : '' ?>><?= e($type['libelle']) ?></option>
+                        <?php endforeach; ?>
+                    </optgroup>
                 <?php endforeach; ?>
             </select>
             <?= $erreurChamp('type_activite_id') ?>
@@ -67,22 +71,28 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
             <?= $erreurChamp('structure_id') ?>
         </div>
 
-        <?php // Champs propres à chaque type : un seul bloc est visible à la fois. ?>
+        <?php
+        // Champs propres à chaque type : un seul bloc est visible à la fois. Les champs des autres blocs
+        // sont désactivés, donc non envoyés : deux types peuvent ainsi avoir un champ du même nom (auteurs, doi_url).
+        $typesInput = ['texte' => 'text', 'nombre' => 'number', 'date' => 'date'];
+        ?>
         <?php foreach ($types as $type): ?>
             <?php $champs = CHAMPS_PAR_TYPE[$type['code']] ?? []; ?>
+            <?php $choisi = $valeurs['type_activite_id'] === (int) $type['id']; ?>
             <?php if ($champs): ?>
-                <div class="champs-type" data-champs-type="<?= (int) $type['id'] ?>"<?= $valeurs['type_activite_id'] === (int) $type['id'] ? '' : ' hidden' ?>>
+                <div class="champs-type" data-champs-type="<?= (int) $type['id'] ?>"<?= $choisi ? '' : ' hidden' ?>>
                     <?php foreach ($champs as $nom => $champ): ?>
+                        <?php $id = 'specifique-' . (int) $type['id'] . '-' . $nom; ?>
                         <div class="champ">
-                            <label for="specifique-<?= e($nom) ?>">
+                            <label for="<?= e($id) ?>">
                                 <?= e($champ['libelle']) ?>
                                 <?php if ($champ['obligatoire']): ?><span class="requis">*</span><?php endif; ?>
                             </label>
-                            <input id="specifique-<?= e($nom) ?>" name="specifiques[<?= e($nom) ?>]"
-                                   type="<?= $champ['format'] === 'nombre' ? 'number' : 'text' ?>"
-                                   <?= $champ['format'] === 'nombre' ? 'min="0" step="0.5"' : 'maxlength="500"' ?>
-                                   value="<?= e($valeurs['specifiques'][$nom] ?? '') ?>">
-                            <?= $erreurChamp('specifique_' . $nom) ?>
+                            <input id="<?= e($id) ?>" name="specifiques[<?= e($nom) ?>]"
+                                   type="<?= $typesInput[$champ['format']] ?? 'text' ?>"
+                                   <?= $champ['format'] === 'nombre' ? 'min="0" step="any"' : ($champ['format'] === 'texte' ? 'maxlength="500"' : '') ?>
+                                   value="<?= e($choisi ? ($valeurs['specifiques'][$nom] ?? '') : '') ?>"<?= $choisi ? '' : ' disabled' ?>>
+                            <?php if ($choisi): ?><?= $erreurChamp('specifique_' . $nom) ?><?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
