@@ -2,6 +2,12 @@
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
+
+// Les gabarits de rapport et les annexes de carrière sont présentés en deux groupes.
+$groupes = [
+    "Rapport d'activités" => array_filter($gabarits, fn (array $g): bool => empty($g['annexe'])),
+    'Annexes des dossiers de carrière' => array_filter($gabarits, fn (array $g): bool => !empty($g['annexe'])),
+];
 ?>
 <div class="titre-page">
     <h1>Générer mon rapport d'activités</h1>
@@ -39,16 +45,22 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
         <label for="gabarit">Gabarit et annexes <span class="requis">*</span></label>
         <select id="gabarit" name="gabarit">
             <option value="">Choisir un gabarit</option>
-            <?php foreach ($gabarits as $gabarit): ?>
-                <option value="<?= e($gabarit['code']) ?>"<?= $valeurs['gabarit'] === $gabarit['code'] ? ' selected' : '' ?>>
-                    <?= e($gabarit['libelle']) ?> — <?= e($gabarit['statut_requis']) ?><?= $gabarit['retroactif'] ? ' (statut antérieur, rétroactif)' : '' ?>
-                </option>
+            <?php foreach ($groupes as $libelleGroupe => $gabaritsDuGroupe): ?>
+                <?php if ($gabaritsDuGroupe): ?>
+                    <optgroup label="<?= e($libelleGroupe) ?>">
+                        <?php foreach ($gabaritsDuGroupe as $gabarit): ?>
+                            <option value="<?= e($gabarit['code']) ?>"<?= $valeurs['gabarit'] === $gabarit['code'] ? ' selected' : '' ?>>
+                                <?= e($gabarit['libelle']) ?> — <?= e($gabarit['statut_requis']) ?><?= $gabarit['retroactif'] ? ' (statut antérieur, rétroactif)' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                <?php endif; ?>
             <?php endforeach; ?>
         </select>
         <?= $erreurChamp('gabarit') ?>
         <p class="aide">
-            Seuls les gabarits liés à votre statut sont proposés. Un gabarit de statut antérieur reste
-            sélectionnable si la période choisie correspond à ce statut.
+            Seuls les gabarits et l'annexe liés à votre statut sont proposés. Un gabarit de statut antérieur
+            reste sélectionnable si la période choisie correspond à ce statut.
         </p>
     </div>
 
@@ -63,7 +75,8 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
     </div>
 
     <p class="aide">
-        Le rapport définitif ne contient que vos activités confirmées : les brouillons sont exclus.
+        Le rapport contient vos activités soumises et les activités collectives où votre participation
+        est confirmée : les brouillons et les participations en attente ou refusées sont exclus.
     </p>
 
     <div class="actions-formulaire">
