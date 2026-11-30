@@ -81,6 +81,9 @@ function pageCampagnes(PDO $pdo): void
         'valeurs' => $valeurs,
         'erreurs' => $erreurs,
         'campagnes' => listerCampagnes($pdo),
+        'reouverturesActives' => reouverturesActives($pdo),
+        'historiqueReouvertures' => historiqueReouvertures($pdo),
+        'personnels' => personnelsActifs($pdo),
     ]);
 }
 
@@ -92,6 +95,41 @@ function cloturerCampagne(PDO $pdo): void
         flash('succes', 'La campagne a été clôturée.');
     } else {
         flash('erreur', 'Cette campagne est introuvable ou déjà clôturée.');
+    }
+    rediriger('campagnes');
+}
+
+/** US-14 : rouvre exceptionnellement une campagne gelée (tout le monde, ou une seule personne). */
+function rouvrirCampagne(PDO $pdo): void
+{
+    exigerPost();
+
+    $cible = post('personnel_cible_id');
+    $cibleId = $cible === '' ? null : idDepuis($cible);
+    if ($cible !== '' && $cibleId === 0) {
+        flash('erreur', "Cette personne n'est pas valide.");
+        rediriger('campagnes');
+    }
+
+    $erreur = rouvrirCampagneGelee($pdo, idDepuis(post('campagne_id')), $cibleId, post('motif'), moi()['id']);
+    if ($erreur === null) {
+        flash('succes', $cibleId === null
+            ? 'Campagne rouverte pour tout le monde. La réouverture est enregistrée dans le journal.'
+            : 'Campagne rouverte pour la personne choisie. La réouverture est enregistrée dans le journal.');
+    } else {
+        flash('erreur', $erreur);
+    }
+    rediriger('campagnes');
+}
+
+/** US-14 : referme une réouverture exceptionnelle, la période est de nouveau gelée. */
+function regelerCampagne(PDO $pdo): void
+{
+    exigerPost();
+    if (regelerReouverture($pdo, idDepuis(post('reouverture_id')), moi()['id'])) {
+        flash('succes', 'La période est de nouveau gelée.');
+    } else {
+        flash('erreur', 'Cette réouverture est introuvable ou déjà refermée.');
     }
     rediriger('campagnes');
 }

@@ -3,6 +3,10 @@
     <a class="bouton bouton-secondaire" href="<?= e(lien('activites')) ?>">Retour au dossier</a>
 </div>
 
+<?php if (!empty($messageGel)): ?>
+    <div class="message message-erreur" role="status"><?= e($messageGel) ?></div>
+<?php endif; ?>
+
 <section class="carte">
     <dl class="fiche">
         <div><dt>Date</dt><dd><?= e(dateFr($activite['date_activite'])) ?></dd></div>
@@ -27,33 +31,33 @@
             <div class="tableau-defilant">
                 <table>
                     <thead>
-                        <tr>
-                            <th scope="col">Personne</th>
-                            <th scope="col">Rôle</th>
-                            <th scope="col">Réponse</th>
-                            <?php if ($peutModifierParticipants): ?><th scope="col"><span class="visuellement-cache">Actions</span></th><?php endif; ?>
-                        </tr>
+                    <tr>
+                        <th scope="col">Personne</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col">Réponse</th>
+                        <?php if ($peutModifierParticipants): ?><th scope="col"><span class="visuellement-cache">Actions</span></th><?php endif; ?>
+                    </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($participants as $participant): ?>
-                            <tr>
-                                <td><?= e(libellePersonnel($participant)) ?></td>
-                                <td><?= e($participant['role']) ?></td>
-                                <td><span class="badge badge-<?= e($participant['statut']) ?>"><?= e(STATUTS_PARTICIPATION[$participant['statut']] ?? $participant['statut']) ?></span></td>
-                                <?php if ($peutModifierParticipants): ?>
-                                    <td>
-                                        <?php if ($participant['statut'] !== 'CONFIRME'): ?>
-                                            <form method="post" action="<?= e(lien('participant-retirer')) ?>">
-                                                <?= champCsrf() ?>
-                                                <input type="hidden" name="activite_id" value="<?= (int) $activite['id'] ?>">
-                                                <input type="hidden" name="participation_id" value="<?= (int) $participant['id'] ?>">
-                                                <button type="submit" class="bouton bouton-secondaire">Retirer</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </td>
-                                <?php endif; ?>
-                            </tr>
-                        <?php endforeach; ?>
+                    <?php foreach ($participants as $participant): ?>
+                        <tr>
+                            <td><?= e(libellePersonnel($participant)) ?></td>
+                            <td><?= e($participant['role']) ?></td>
+                            <td><span class="badge badge-<?= e($participant['statut']) ?>"><?= e(STATUTS_PARTICIPATION[$participant['statut']] ?? $participant['statut']) ?></span></td>
+                            <?php if ($peutModifierParticipants): ?>
+                                <td>
+                                    <?php if ($participant['statut'] !== 'CONFIRME'): ?>
+                                        <form method="post" action="<?= e(lien('participant-retirer')) ?>">
+                                            <?= champCsrf() ?>
+                                            <input type="hidden" name="activite_id" value="<?= (int) $activite['id'] ?>">
+                                            <input type="hidden" name="participation_id" value="<?= (int) $participant['id'] ?>">
+                                            <button type="submit" class="bouton bouton-secondaire">Retirer</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
