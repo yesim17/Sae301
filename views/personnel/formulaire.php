@@ -55,6 +55,28 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <?= $erreurChamp('structure_id') ?>
     </div>
 
+    <?php // Quotité de recherche (US-04) : facultative, la date d'effet n'est demandée que si elle change. ?>
+    <fieldset>
+        <legend>Quotité de recherche</legend>
+        <?php if ($quotiteEnCours !== null): ?>
+            <p class="aide">Quotité en cours : <?= (int) $quotiteEnCours['quotite'] ?> % depuis le <?= e(dateFr($quotiteEnCours['date_debut'])) ?>.</p>
+        <?php elseif ($profil !== null): ?>
+            <p class="aide">Quotité non renseignée.</p>
+        <?php endif; ?>
+        <div class="champ">
+            <label for="quotite">Quotité de recherche (%)</label>
+            <input type="number" id="quotite" name="quotite" min="0" max="100" step="1" value="<?= e($valeurs['quotite']) ?>">
+            <p class="aide">Part du temps consacrée à la recherche, de 0 à 100 %.</p>
+            <?= $erreurChamp('quotite') ?>
+        </div>
+        <div class="champ">
+            <label for="date_effet_quotite">Date d'effet</label>
+            <input type="date" id="date_effet_quotite" name="date_effet_quotite" value="<?= e($valeurs['date_effet_quotite']) ?>">
+            <p class="aide">Obligatoire quand la quotité change : l'ancienne valeur s'arrête à cette date et reste dans l'historique.</p>
+            <?= $erreurChamp('date_effet_quotite') ?>
+        </div>
+    </fieldset>
+
     <?php if ($gereRoles): ?>
         <fieldset>
             <legend>Rôles</legend>
@@ -77,7 +99,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
 </form>
 
 <?php if ($profil !== null): ?>
-    <?php // Historique du profil : un changement de statut ou de nom d'usage ne fait jamais disparaître l'ancienne valeur. ?>
+    <?php // Historique du profil : un changement de statut, de nom d'usage ou de quotité ne fait jamais disparaître l'ancienne valeur. ?>
     <section class="carte">
         <h2>Historique du profil</h2>
         <?php if (!$profil['est_actif']): ?>
@@ -125,6 +147,28 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
                                         <?= e($periode['nom_usage']) ?>
                                     <?php endif; ?>
                                 </td>
+                                <td><?= e(dateFr($periode['date_debut'])) ?></td>
+                                <td><?= $periode['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($periode['date_fin'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Quotités de recherche</h3>
+        <?php if (!$historiqueQuotites): ?>
+            <p class="aide">Quotité non renseignée.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Quotité</th><th scope="col">Du</th><th scope="col">Au</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($historiqueQuotites as $periode): ?>
+                            <tr>
+                                <td><?= (int) $periode['quotite'] ?> %</td>
                                 <td><?= e(dateFr($periode['date_debut'])) ?></td>
                                 <td><?= $periode['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($periode['date_fin'])) ?></td>
                             </tr>

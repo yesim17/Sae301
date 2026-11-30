@@ -2,13 +2,13 @@
 // model/journal.php
 // Journal de traçabilité (US-01, §5.11 du sujet).
 //
-// - Créations, modifications et suppressions : enregistrées automatiquement par des déclencheurs
-//   PostgreSQL (bddliquibase/changelogs/06-journal.sql). Aucun oubli possible : même une requête
-//   écrite plus tard dans un nouveau contrôleur est tracée.
-// - Consultations d'un dossier individuel : enregistrées ici, par journaliserConsultation().
+// Le journal est rempli par le code PHP :
+// - chaque fonction du modèle qui crée, modifie ou supprime une ligne appelle journaliserChangement() ;
+// - ouvrir le dossier d'une autre personne appelle journaliserConsultation().
+// Une entrée contient l'auteur, la date, et la ligne avant et après la modification, écrites au format JSON.
 
-/** Durée de conservation du journal, annoncée sur la page « Données personnelles ». */
-const DUREE_CONSERVATION_JOURNAL = '1 year';
+/** Durée de conservation du journal, en jours (un an), annoncée sur la page « Données personnelles ». */
+const DUREE_CONSERVATION_JOURNAL_JOURS = 365;
 
 /** Nombre maximal de lignes affichées sur la page du journal. */
 const LIMITE_AFFICHAGE_JOURNAL = 200;
@@ -26,6 +26,7 @@ const OBJETS_JOURNAL = [
     'personnel_role'              => "Rôle d'un profil",
     'personnel_statut_historique' => 'Historique de statut',
     'personnel_nom_usage_historique' => "Historique de nom d'usage",
+    'personnel_quotite_historique' => 'Historique de quotité',
     'role'                        => 'Rôle',
     'permission'                  => 'Permission',
     'role_permission'             => 'Grille des droits',
@@ -39,29 +40,107 @@ const OBJETS_JOURNAL = [
 ];
 
 /**
- * Indique à PostgreSQL qui agit pendant cette requête : les déclencheurs lisent ce paramètre
- * pour remplir journal.auteur_id. null = action automatique (ex. : révocation d'une délégation échue).
+ * Retient qui agit pendant cette requête : cette personne sera l'auteur des entrées du journal.
+ * null = action automatique (par exemple, la révocation d'une délégation arrivée à échéance).
  */
-function definirAuteurJournal(PDO $pdo, ?int $personnelId): void
+function definirAuteurJournal(?int $personnelId): void
 {
-    $requete = $pdo->prepare("SELECT set_config('sae.personnel_id', :id, false)");
-    $requete->execute(['id' => $personnelId === null ? '' : (string) $personnelId]);
+    $GLOBALS['auteur_journal'] = $personnelId;
+}
+
+/** Auteur des entrées du journal pour la requête en cours (null = action automatique). */
+function auteurJournal(): ?int
+{
+    return $GLOBALS['auteur_journal'] ?? null;
+}
+
+/**
+ * Ligne actuelle d'une table, retrouvée par sa clé : ['id' => 3], ou ['role_id' => 1, 'permission_id' => 2].
+ * Renvoie null si la ligne n'existe pas. Le hachage du mot de passe n'est jamais gardé.
+ */
+function ligneJournal(PDO $pdo, string $table, array $cle): ?array
+{
+    // Un nom de table ou de colonne ne peut pas être un paramètre de requête préparée :
+    // on n'accepte donc que les tables suivies par le journal, et des noms de colonnes simples.
+    if (!isset(OBJETS_JOURNAL[$table])) {
+        throw new InvalidArgumentException("Table non suivie par le journal : $table");
+    }
+    $conditions = [];
+    foreach (array_keys($cle) as $colonne) {
+        if (!preg_match('/^[a-z_]+$/', $colonne)) {
+            throw new InvalidArgumentException("Nom de colonne invalide : $colonne");
+        }
+        $conditions[] = "$colonne = :$colonne";
+    }
+
+    $requete = $pdo->prepare("SELECT * FROM $table WHERE " . implode(' AND ', $conditions));
+    $requete->execute($cle);
+    $ligne = $requete->fetch();
+    $requete->closeCursor();
+    if (!$ligne) {
+        return null;
+    }
+    unset($ligne['password_hash']);
+    return $ligne;
+}
+
+/**
+ * Enregistre ce qui est arrivé à une ligne. $avant est la ligne lue avec ligneJournal() juste avant
+ * la requête (null pour une création) ; la ligne d'après est relue ici :
+ * - pas de ligne avant, une ligne après : CREATION ;
+ * - une ligne avant et une ligne après, différentes : MODIFICATION (rien n'est écrit si rien n'a changé) ;
+ * - une ligne avant, plus rien après : SUPPRESSION.
+ */
+function journaliserChangement(PDO $pdo, string $table, array $cle, ?array $avant): void
+{
+    $apres = ligneJournal($pdo, $table, $cle);
+    if ($avant === null && $apres === null) {
+        return;
+    }
+    if ($avant !== null && $apres !== null && $avant == $apres) {
+        return;
+    }
+
+    if ($avant === null) {
+        $action = 'CREATION';
+    } elseif ($apres === null) {
+        $action = 'SUPPRESSION';
+    } else {
+        $action = 'MODIFICATION';
+    }
+    ajouterAuJournal($pdo, $action, $table, isset($cle['id']) ? (int) $cle['id'] : null, $avant, $apres, auteurJournal());
 }
 
 /** Trace la consultation du dossier d'une personne (profil, activité). */
 function journaliserConsultation(PDO $pdo, int $auteurId, string $objet, int $objetId): void
 {
+    ajouterAuJournal($pdo, 'CONSULTATION', $objet, $objetId, null, null, $auteurId);
+}
+
+/** Ajoute une entrée au journal. Les lignes avant et après sont écrites au format JSON (json_encode). */
+function ajouterAuJournal(PDO $pdo, string $action, string $objet, ?int $objetId, ?array $avant, ?array $apres, ?int $auteurId): void
+{
     $requete = $pdo->prepare(
-        "INSERT INTO journal (auteur_id, action, objet, objet_id)
-         VALUES (:auteur, 'CONSULTATION', :objet, :objet_id)"
+        'INSERT INTO journal (auteur_id, action, objet, objet_id, valeur_precedente, valeur_nouvelle)
+         VALUES (:auteur, :action, :objet, :objet_id, :avant, :apres)'
     );
-    $requete->execute(['auteur' => $auteurId, 'objet' => $objet, 'objet_id' => $objetId]);
+    $requete->execute([
+        'auteur' => $auteurId,
+        'action' => $action,
+        'objet' => $objet,
+        'objet_id' => $objetId,
+        'avant' => $avant === null ? null : json_encode($avant, JSON_UNESCAPED_UNICODE),
+        'apres' => $apres === null ? null : json_encode($apres, JSON_UNESCAPED_UNICODE),
+    ]);
 }
 
 /** Supprime les entrées plus anciennes que la durée de conservation (appelée à chaque requête). */
 function purgerJournal(PDO $pdo): void
 {
-    $pdo->exec("DELETE FROM journal WHERE date_action < NOW() - INTERVAL '" . DUREE_CONSERVATION_JOURNAL . "'");
+    // La date limite est calculée en PHP : la requête reste un simple DELETE avec un paramètre.
+    $limite = date('Y-m-d', strtotime('-' . DUREE_CONSERVATION_JOURNAL_JOURS . ' days'));
+    $requete = $pdo->prepare('DELETE FROM journal WHERE date_action < :limite');
+    $requete->execute(['limite' => $limite]);
 }
 
 /**
