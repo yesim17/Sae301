@@ -78,7 +78,18 @@ abstract class RapportTestCase extends TestCase
                 code TEXT NOT NULL UNIQUE,
                 libelle TEXT NOT NULL,
                 statut_requis TEXT NOT NULL,
-                description TEXT
+                description TEXT,
+                annexe TEXT
+            );
+            CREATE TABLE activite_participant (
+                id INTEGER PRIMARY KEY,
+                activite_id INTEGER NOT NULL,
+                personnel_id INTEGER NOT NULL,
+                role TEXT NOT NULL,
+                est_confirme INTEGER NOT NULL DEFAULT 0,
+                statut TEXT NOT NULL DEFAULT 'EN_ATTENTE',
+                cree_le TEXT,
+                UNIQUE (activite_id, personnel_id)
             );
             CREATE TABLE personnel_statut_historique (
                 id INTEGER PRIMARY KEY,
@@ -119,6 +130,30 @@ abstract class RapportTestCase extends TestCase
         );
 
         return $pdo;
+    }
+
+    /**
+     * Ajoute les gabarits d'annexes de carrière en exécutant l'INSERT du vrai changelog Liquibase :
+     * les tests vérifient ainsi les codes et statuts réellement livrés en base.
+     */
+    protected function ajouterAnnexesDeCarriere(PDO $pdo): void
+    {
+        $changelog = (string) file_get_contents(__DIR__ . '/../../bddliquibase/changelogs/08-annexes-rapport.sql');
+        self::assertSame(1, preg_match('/INSERT INTO gabarit .*?\);/s', $changelog, $insert), 'INSERT des annexes introuvable');
+        $pdo->exec($insert[0]);
+    }
+
+    /** Ajoute un personnel et ouvre sa période de statut dans l'historique. */
+    protected function ajouterPersonnel(PDO $pdo, int $id, string $prenom, string $statut): void
+    {
+        $requete = $pdo->prepare(
+            "INSERT INTO personnel (id, nom, prenom, statut, identifiant_scientifique) VALUES (:id, 'Test', :prenom, :statut, :ident)"
+        );
+        $requete->execute(['id' => $id, 'prenom' => $prenom, 'statut' => $statut, 'ident' => 'TEST' . $id]);
+        $requete = $pdo->prepare(
+            "INSERT INTO personnel_statut_historique (personnel_id, statut, date_debut) VALUES (:id, :statut, '2025-01-01')"
+        );
+        $requete->execute(['id' => $id, 'statut' => $statut]);
     }
 
     /** Personnel connecté du jeu de test (Jean, maître de conférences). */

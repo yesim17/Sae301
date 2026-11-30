@@ -2,9 +2,11 @@
 // views/Rapport/pdf.php
 // Gabarit HTML converti en PDF par Dompdf. Variables : $activites, $contexte.
 // Mise en page de rapport administratif : titre souligné, introduction justifiée, puis les activités
-// présentées comme un sommaire (une rubrique par type, la date alignée à droite).
+// présentées comme un sommaire (une rubrique par ligne « — », la date alignée à droite).
+// Une annexe de carrière (gabarit.annexe) a son propre titre, son objet et ses rubriques (ANNEXES_CARRIERE).
 $personnel = $contexte['personnel'];
 $gabarit = $contexte['gabarit'];
+$annexe = annexeDuGabarit($gabarit);
 $nomAffiche = trim(
     ($personnel['prenom'] ?? '') . ' ' . (($personnel['nom_usage'] ?? '') ?: ($personnel['nom'] ?? ''))
 );
@@ -15,17 +17,37 @@ $anneeDebut = substr($contexte['date_debut'], 0, 4);
 $anneeFin = substr($contexte['date_fin'], 0, 4);
 $annees = $anneeDebut === $anneeFin ? $anneeDebut : $anneeDebut . ' – ' . $anneeFin;
 
-// Regroupement par type, rubriques par ordre alphabétique ; les activités sans type viennent en dernier.
-// Dans chaque rubrique, l'ordre chronologique de la requête est conservé.
-$sansType = 'Autres activités';
-$rubriques = [];
-foreach ($activites as $activite) {
-    $type = trim((string) ($activite['type_libelle'] ?? '')) ?: $sansType;
-    $rubriques[$type][] = $activite;
+if ($annexe !== null) {
+    // Annexe : rubriques fixes de l'annexe, affichées même vides.
+    $titre = $annexe['titre'];
+    $sousTitre = 'Annexe des dossiers de carrière';
+    $rubriques = rubriquesAnnexe($annexe, $activites);
+} else {
+    // Rapport simple : une rubrique par type, par ordre alphabétique ; les activités sans type en dernier.
+    // Dans chaque rubrique, l'ordre chronologique de la requête est conservé.
+    $titre = "Rapport d'activités " . $annees;
+    $sousTitre = 'Rapport individuel des personnels';
+    $rubriques = [];
+    foreach ($activites as $activite) {
+        $type = trim((string) ($activite['type_libelle'] ?? '')) ?: RUBRIQUE_AUTRES;
+        $rubriques[$type][] = $activite;
+    }
+    uksort($rubriques, function (string $a, string $b): int {
+        return [$a === RUBRIQUE_AUTRES, mb_strtolower($a, 'UTF-8')] <=> [$b === RUBRIQUE_AUTRES, mb_strtolower($b, 'UTF-8')];
+    });
 }
-uksort($rubriques, function (string $a, string $b) use ($sansType): int {
-    return [$a === $sansType, mb_strtolower($a, 'UTF-8')] <=> [$b === $sansType, mb_strtolower($b, 'UTF-8')];
-});
+
+// Nature de l'activité, avec ma place quand l'activité collective a été déclarée par un collègue.
+$nature = function (array $activite): string {
+    if (!$activite['est_collective']) {
+        return 'individuelle';
+    }
+    if ($activite['est_declarant'] ?? true) {
+        return 'collective';
+    }
+    $role = trim((string) ($activite['role_participation'] ?? ''));
+    return 'collective, co-participant' . ($role !== '' ? ' : ' . $role : '');
+};
 
 $pluriel = fn (int $n, string $mot): string => $n . ' ' . $mot . ($n > 1 ? 's' : '');
 ?>
@@ -53,6 +75,7 @@ $pluriel = fn (int $n, string $mot): string => $n . ' ' . $mot . ($n > 1 ? 's' :
         .rubrique td { padding-top: 3mm; font-weight: bold; }
         .element td.libelle { padding-left: 5mm; }
         .nature { font-size: 8.5pt; color: #555; }
+        .element td.vide { color: #777; font-style: italic; }
         .description { margin-top: 0.5mm; padding-left: 3.5mm; font-size: 8.5pt; color: #444; }
 
         /* Le numéro « Page X / Y » est ajouté à droite du pied par contenuPdf(), une fois le rendu terminé. */
@@ -60,24 +83,36 @@ $pluriel = fn (int $n, string $mot): string => $n . ' ' . $mot . ($n > 1 ? 's' :
     </style>
 </head>
 <body>
-<div class="pied"><strong>Suivi des activités</strong> — Rapport généré le <?= e(dateFr(date('Y-m-d'))) ?></div>
+<div class="pied"><strong>Suivi des activités</strong> — Document généré le <?= e(dateFr(date('Y-m-d'))) ?></div>
 
 <p class="marque">Suivi des activités</p>
-<p class="marque-sous-titre">Rapport individuel des personnels</p>
+<p class="marque-sous-titre"><?= e($sousTitre) ?></p>
 
-<div class="titre">Rapport d'activités <?= e($annees) ?></div>
+<div class="titre"><?= e($titre) ?></div>
 
 <div class="introduction">
-    <p>
-        Le présent rapport retrace les activités de <strong><?= e($nomAffiche) ?></strong><?= $statut !== '' ? ', ' . e($statut) . ',' : '' ?>
-        pour la période du <?= e(dateFr($contexte['date_debut'])) ?> au <?= e(dateFr($contexte['date_fin'])) ?>.
-        Il est établi selon le gabarit «&nbsp;<?= e($gabarit['libelle']) ?>&nbsp;» réservé au statut
-        «&nbsp;<?= e($gabarit['statut_requis']) ?>&nbsp;». Seules les activités confirmées y figurent&nbsp;: les brouillons
-        non soumis en sont exclus.
-    </p>
-    <?php if (trim((string) ($gabarit['description'] ?? '')) !== ''): ?>
-        <p><strong>Annexe liée au statut&nbsp;:</strong> <?= e($gabarit['description']) ?>.</p>
+    <?php if ($annexe !== null): ?>
+        <p><?= e($annexe['objet']) ?></p>
+        <p>
+            Elle concerne <strong><?= e($nomAffiche) ?></strong><?= $statut !== '' ? ', ' . e($statut) . ',' : '' ?>
+            pour la période du <?= e(dateFr($contexte['date_debut'])) ?> au <?= e(dateFr($contexte['date_fin'])) ?>,
+            au titre du statut «&nbsp;<?= e($gabarit['statut_requis']) ?>&nbsp;».
+        </p>
+    <?php else: ?>
+        <p>
+            Le présent rapport retrace les activités de <strong><?= e($nomAffiche) ?></strong><?= $statut !== '' ? ', ' . e($statut) . ',' : '' ?>
+            pour la période du <?= e(dateFr($contexte['date_debut'])) ?> au <?= e(dateFr($contexte['date_fin'])) ?>.
+            Il est établi selon le gabarit «&nbsp;<?= e($gabarit['libelle']) ?>&nbsp;» réservé au statut
+            «&nbsp;<?= e($gabarit['statut_requis']) ?>&nbsp;».
+        </p>
+        <?php if (trim((string) ($gabarit['description'] ?? '')) !== ''): ?>
+            <p><strong>Annexe liée au statut&nbsp;:</strong> <?= e($gabarit['description']) ?>.</p>
+        <?php endif; ?>
     <?php endif; ?>
+    <p>
+        Y figurent les activités déclarées par l'intéressé et les activités collectives auxquelles sa
+        participation est confirmée&nbsp;; les brouillons et les participations non confirmées en sont exclus.
+    </p>
 </div>
 
 <table class="sommaire">
@@ -92,16 +127,22 @@ $pluriel = fn (int $n, string $mot): string => $n . ' ' . $mot . ($n > 1 ? 's' :
         </tr>
     <?php endif; ?>
 
-    <?php foreach ($rubriques as $type => $activitesDuType): ?>
+    <?php foreach ($rubriques as $rubrique => $activitesDeLaRubrique): ?>
         <tr class="rubrique">
-            <td>— <?= e($type) ?></td>
-            <td class="droite"><?= count($activitesDuType) ?></td>
+            <td>— <?= e($rubrique) ?></td>
+            <td class="droite"><?= count($activitesDeLaRubrique) ?></td>
         </tr>
-        <?php foreach ($activitesDuType as $activite): ?>
+        <?php if (!$activitesDeLaRubrique): ?>
+            <tr class="element">
+                <td class="libelle vide">&gt; Aucune activité dans cette rubrique.</td>
+                <td class="droite"></td>
+            </tr>
+        <?php endif; ?>
+        <?php foreach ($activitesDeLaRubrique as $activite): ?>
             <tr class="element">
                 <td class="libelle">
                     &gt; <?= e($activite['titre']) ?>
-                    <span class="nature">(<?= $activite['est_collective'] ? 'collective' : 'individuelle' ?>)</span>
+                    <span class="nature">(<?= e($nature($activite)) ?>)</span>
                     <?php if (trim((string) ($activite['description'] ?? '')) !== ''): ?>
                         <div class="description"><?= nl2br(e($activite['description'])) ?></div>
                     <?php endif; ?>
