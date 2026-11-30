@@ -72,9 +72,15 @@ function soumettreSelection(PDO $pdo): void
     if (!$ids) {
         flash('erreur', 'Cochez au moins une activité à soumettre.');
     } else {
+        $gelees = compterBrouillonsGeles($pdo, $ids, moi()['id']);
         $nombre = soumettreActivites($pdo, $ids, moi()['id']);
+        if ($gelees > 0) {
+            flash('erreur', 'Brouillons non soumis car la période de leur campagne est gelée (campagne clôturée) : ' . $gelees . '.');
+        }
         if ($nombre === 0) {
-            flash('erreur', "Aucune activité soumise : seuls vos brouillons peuvent l'être.");
+            if ($gelees === 0) {
+                flash('erreur', "Aucune activité soumise : seuls vos brouillons peuvent l'être.");
+            }
         } else {
             flash('succes', $nombre === 1 ? '1 activité soumise.' : $nombre . ' activités soumises.');
         }
@@ -249,6 +255,14 @@ function pageDeclarer(PDO $pdo): void
         $valeurs = lireFormulaireActivite();
         $erreurs = validerActivite($valeurs, $types, $structures, $collegues);
 
+        // US-14 : une activité ne peut pas être déclarée dans la période d'une campagne clôturée.
+        if (!isset($erreurs['date_activite'])) {
+            $campagneGelee = campagneGelantLaPeriode($pdo, $valeurs['date_activite'], (int) $utilisateur['id']);
+            if ($campagneGelee !== null) {
+                $erreurs['date_activite'] = messagePeriodeGelee($campagneGelee);
+            }
+        }
+
         if (!$erreurs) {
             $estCollective = $valeurs['mode'] === 'collective';
             $type = typeChoisi($types, $valeurs['type_activite_id']);
@@ -299,6 +313,8 @@ function pageDetail(PDO $pdo): void
     }
 
     $estDeclarant = (int) $activite['personnel_id'] === (int) $utilisateur['id'];
+    // US-14 : période gelée si la campagne qui la couvre est clôturée (sauf réouverture exceptionnelle).
+    $campagneGelee = campagneGelantLaPeriode($pdo, $activite['date_activite'], (int) $activite['personnel_id']);
     // Ouvrir l'activité d'un collègue, c'est consulter une donnée individuelle : on la trace.
     if (!$estDeclarant) {
         journaliserConsultation($pdo, (int) $utilisateur['id'], 'activite', $id);
@@ -307,7 +323,8 @@ function pageDetail(PDO $pdo): void
         'activite' => $activite,
         'participants' => participantsDesActivites($pdo, [$id])[$id] ?? [],
         'estDeclarant' => $estDeclarant,
-        'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE'),
+        'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE') && $campagneGelee === null,
+        'messageGel' => $campagneGelee !== null ? messagePeriodeGelee($campagneGelee) : null,
         'collegues' => personnelsActifs($pdo, $utilisateur['id']),
     ]);
 }

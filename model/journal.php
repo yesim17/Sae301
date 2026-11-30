@@ -33,6 +33,7 @@ const OBJETS_JOURNAL = [
     'activite'                    => 'Activité',
     'activite_participant'        => 'Participation',
     'campagne'                    => 'Campagne',
+    'campagne_reouverture'        => 'Réouverture de campagne',
     'structure'                   => 'Structure',
     'type_activite'               => "Type d'activité",
     'gabarit'                     => 'Gabarit',

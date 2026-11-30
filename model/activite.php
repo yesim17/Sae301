@@ -229,7 +229,8 @@ function soumettreActivites(PDO $pdo, array $ids, int $declarant): int
     $marques = implode(',', array_fill(0, count($ids), '?'));
     $requete = $pdo->prepare(
         "UPDATE activite SET statut = 'soumise', mis_a_jour_le = NOW()
-         WHERE personnel_id = ? AND statut = 'brouillon' AND id IN ($marques)"
+         WHERE personnel_id = ? AND statut = 'brouillon' AND id IN ($marques)
+           AND NOT periode_gelee(date_activite, personnel_id)"
     );
     $requete->execute(array_merge([$declarant], array_values($ids)));
     return $requete->rowCount();

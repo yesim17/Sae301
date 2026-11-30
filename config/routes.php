@@ -1,14 +1,4 @@
 <?php
-// config/routes.php
-// page => [fichier du contrôleur, fonction à appeler, droit requis]
-//
-// Droit requis :
-//   'public'             : accessible sans connexion
-//   'connecte'           : tout personnel connecté
-//   'titulaire:CODE'     : rôle détenu en propre (une délégation ne suffit pas)
-//   'CODE_PERMISSION'    : permission de la table "permission" (rôle propre ou délégué)
-//
-// Cette table sert aussi à construire le menu : une page non autorisée n'y apparaît pas.
 
 return [
     'connexion'            => ['auth', 'pageConnexion', 'public'],
@@ -41,6 +31,9 @@ return [
     // Contenu scientifique : jamais accordé au gestionnaire RH (voir model/droits.php).
     'comparaison'          => ['comparaison', 'pageComparaison', 'ACTIVITE_COMPARE'],
     'campagne-cloturer'    => ['campagne', 'cloturerCampagne', 'CAMPAGNE_CREATE'],
+    // US-14 : la réouverture d'une campagne gelée est réservée aux administrateurs fonctionnels titulaires.
+    'campagne-rouvrir'     => ['campagne', 'rouvrirCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
+    'campagne-regeler'     => ['campagne', 'regelerCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
 
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
