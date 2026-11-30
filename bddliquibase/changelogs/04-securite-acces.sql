@@ -1,17 +1,16 @@
 -- liquibase formatted sql
 -- US-01 : connexion sécurisée par identifiant et mot de passe, matrice de droits et délégation temporaire.
 
---changeset yessim17:hacher-mots-de-passe
--- Aucun mot de passe ne reste en clair : les mots de passe existants sont hachés en bcrypt
--- (compatible avec password_verify() de PHP), et la valeur par défaut '1234' est supprimée.
--- Ce changement est irréversible : un hachage ne peut pas être ramené au texte d'origine.
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+--changeset noa:hacher-mots-de-passe
+-- Aucun mot de passe ne reste en clair. Les comptes de test avaient tous le mot de passe '1234' :
+-- on le remplace par son hachage, calculé une fois en PHP avec password_hash('1234', PASSWORD_DEFAULT)
+-- (vérifié ensuite par password_verify() à la connexion). La valeur par défaut '1234' est supprimée.
 ALTER TABLE personnel ALTER COLUMN password_hash DROP DEFAULT;
 UPDATE personnel
-SET password_hash = crypt(password_hash, gen_salt('bf', 10))
-WHERE password_hash IS NOT NULL AND password_hash NOT LIKE '$2_$%';
+SET password_hash = '$2y$10$XEqXZ2SCYv5jXeVeS9IZt.TVoPOV18SxAA6yr/606BtCVBI/3NNye'
+WHERE password_hash = '1234';
 
---changeset yessim17:matrice-consulter-exporter
+--changeset yesim:matrice-consulter-exporter
 -- La comparaison de périodes expose le contenu scientifique des activités : elle a sa propre
 -- permission, qui n'est pas accordée au gestionnaire RH (auparavant via ACTIVITE_VALIDATE).
 INSERT INTO permission (code, libelle) VALUES

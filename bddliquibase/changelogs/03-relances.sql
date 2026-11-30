@@ -1,6 +1,6 @@
 -- liquibase formatted sql
 --
---changeset yessim17:create-table-relance
+--changeset jordi:create-table-relance
 CREATE TABLE relance (
     id SERIAL PRIMARY KEY,
     personnel_id INT NOT NULL REFERENCES personnel(id) ON DELETE CASCADE,
@@ -10,11 +10,9 @@ CREATE TABLE relance (
     envoyee_par INT REFERENCES personnel(id) ON DELETE SET NULL,
     envoyee_le TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
-CREATE INDEX idx_relance_personnel_date ON relance(personnel_id, envoyee_le);
---rollback DROP INDEX idx_relance_personnel_date;
 --rollback DROP TABLE relance;
 
---changeset yessim17:insert-permission-relance
+--changeset baptiste:insert-permission-relance
 INSERT INTO permission (code, libelle) VALUES ('RELANCE_SEND', 'Envoyer des relances et des rappels d''échéance');
 INSERT INTO role_permission (role_id, permission_id)
 SELECT r.id, p.id

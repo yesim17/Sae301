@@ -1,6 +1,6 @@
 -- liquibase formatted sql
 
---changeset yessim17:insert-donnees-reference-dur
+--changeset yesim:insert-donnees-reference-dur
 -- Insertion en "dur" : Les données fixes de paramétrage
 INSERT INTO structure (code, nom) VALUES 
 ('IUT', 'IUT de Maubeuge - UPHF'),
@@ -9,7 +9,7 @@ INSERT INTO structure (code, nom) VALUES
 
 --liquibase formatted sql
 
---changeset yessim17:ajout-nouvelles-activites
+--changeset jordi:ajout-nouvelles-activites
 INSERT INTO type_activite (code, libelle, description) VALUES 
 ('PROJ_RECH', 'Projet de recherche', 'Conception et contribution à un projet de recherche individuel ou collaboratif'),
 ('CONF_INVITE', 'Conférence invitée', 'Participation à une conférence en tant qu''invité'),
@@ -39,7 +39,7 @@ INSERT INTO permission (code, libelle) VALUES
 --rollback DELETE FROM structure;
 
 
---changeset yessim17:insert-donnees-dynamiques
+--changeset baptiste:insert-donnees-dynamiques
 -- Insertion "dynamique" : On utilise des SELECT pour récupérer automatiquement les ID générés.
 
 -- 1. Lier le rôle PERSONNEL à la permission ACTIVITE_CREATE
@@ -76,7 +76,7 @@ WHERE p.identifiant_scientifique = 'YSEHIL2026' AND r.code = 'ADMIN_FONCTIONNEL'
 --rollback DELETE FROM personnel;
 --rollback DELETE FROM role_permission;
 
---changeset yessim17:ajouter-profils-tests-supplementaires
+--changeset noa:ajouter-profils-tests-supplementaires
 -- Ajout de profils supplémentaires (un Personnel standard et un Gestionnaire RH) pour tester les différents accès.
 
 -- 1. Créer un personnel standard (Jean Dupont) rattaché à l'IUT
@@ -107,7 +107,7 @@ WHERE p.identifiant_scientifique = 'SMARTIN2026' AND r.code = 'RESPONSABLE_RH';
 --rollback DELETE FROM personnel WHERE identifiant_scientifique IN ('JDUPONT2026', 'SMARTIN2026');
 
 
---changeset yessim17:initialiser-mots-de-passe
+--changeset yesim:initialiser-mots-de-passe
 -- Attribuer le mot de passe "1234" par défaut à l'ensemble des comptes créés
 UPDATE personnel 
 SET password_hash = '1234' 
@@ -116,7 +116,7 @@ WHERE password_hash IS NULL;
 --rollback UPDATE personnel SET password_hash = NULL;
 
 
---changeset yessim17:ajouter-profils-tests-etendus
+--changeset jordi:ajouter-profils-tests-etendus
 -- Ajout de profils de test : 2 admins fonctionnels et plusieurs personnels standards.
 -- Une seule personne RH est conservée (Sophie Martin, déjà créée plus haut).
 -- Les structures (IUT, DSI) et les rôles utilisés existent déjà.
@@ -173,7 +173,7 @@ WHERE identifiant_scientifique IN ('CLEFEBVRE2026', 'KBENALI2026', 'MLEROY2026',
 --rollback DELETE FROM personnel WHERE identifiant_scientifique IN ('CLEFEBVRE2026', 'KBENALI2026', 'MLEROY2026', 'TPETIT2026', 'CDUBOIS2026', 'LMOREAU2026', 'NHADDAD2026');
 
 
---changeset yessim17:insert-donnees-gabarit
+--changeset baptiste:insert-donnees-gabarit
 -- Gabarits de déclaration d'activité. Les statuts requis correspondent aux statuts des profils de test.
  
 INSERT INTO gabarit (code, libelle, statut_requis, description) VALUES
