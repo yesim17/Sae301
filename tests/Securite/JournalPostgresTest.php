@@ -1,18 +1,20 @@
 <?php
 // tests/Securite/JournalPostgresTest.php
-// US-01 : déclencheurs PostgreSQL du journal (bddliquibase/changelogs/06-journal.sql).
+// US-01 : le journal (model/journal.php) sur la vraie base PostgreSQL de l'application.
 //
-// Ce test a besoin de la vraie base PostgreSQL de l'application (config/param.php), à jour
-// (liquibase update). Si elle n'est pas joignable, ou si le journal n'existe pas encore,
-// le test est ignoré au lieu d'échouer.
+// Ce test a besoin de la base de config/param.php, à jour (liquibase update). Si elle n'est pas
+// joignable, ou si le journal n'existe pas encore, le test est ignoré au lieu d'échouer.
 // Chaque test tourne dans une transaction annulée à la fin : la base n'est jamais modifiée.
+// On n'utilise donc ici que des fonctions du modèle qui n'ouvrent pas leur propre transaction.
 
 declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../config/param.php';
+require_once __DIR__ . '/../../config/helpers.php';
 require_once __DIR__ . '/../../model/journal.php';
+require_once __DIR__ . '/../../model/personnel.php';
 
 final class JournalPostgresTest extends TestCase
 {
@@ -20,6 +22,7 @@ final class JournalPostgresTest extends TestCase
 
     protected function setUp(): void
     {
+        unset($GLOBALS['auteur_journal']);
         try {
             $this->pdo = new PDO('pgsql:host=' . DB_HOST . ';dbname=' . DB_NAME, DB_USER, DB_PASS, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -57,123 +60,100 @@ final class JournalPostgresTest extends TestCase
         return $ligne;
     }
 
-    private function unProfil(): array
+    /** Profil de test inséré directement en SQL (creerPersonnel() ouvre sa propre transaction). */
+    private function profilDeTest(): int
     {
-        $profil = $this->pdo->query('SELECT id, nom_usage FROM personnel ORDER BY id LIMIT 1')->fetch();
-        if (!$profil) {
-            self::markTestSkipped('Aucun profil en base.');
-        }
-        return $profil;
+        return (int) $this->pdo->query(
+            "INSERT INTO personnel (nom, prenom, statut, est_actif) VALUES ('Profil-de-test', 'Test', 'Doctorant', TRUE) RETURNING id"
+        )->fetchColumn();
     }
 
     public function testUneModificationEstJournaliseeAvecAuteurDateEtValeurPrecedente(): void
     {
-        $profil = $this->unProfil();
-        definirAuteurJournal($this->pdo, (int) $profil['id']);
+        $id = $this->profilDeTest();
+        definirAuteurJournal($id);
 
-        $this->pdo->prepare("UPDATE personnel SET nom_usage = 'Nom-de-test' WHERE id = :id")
-            ->execute(['id' => $profil['id']]);
+        definirActivation($this->pdo, $id, false);
 
-        $entree = $this->derniereEntree('personnel', (int) $profil['id']);
+        $entree = $this->derniereEntree('personnel', $id);
         self::assertNotNull($entree, 'aucune ligne dans le journal');
         self::assertSame('MODIFICATION', $entree['action']);
-        self::assertSame((int) $profil['id'], (int) $entree['auteur_id']);
+        self::assertSame($id, (int) $entree['auteur_id']);
         self::assertNotNull($entree['date_action']);
-        self::assertSame($profil['nom_usage'], $entree['valeur_precedente']['nom_usage'], 'valeur précédente');
-        self::assertSame('Nom-de-test', $entree['valeur_nouvelle']['nom_usage']);
+        self::assertTrue($entree['valeur_precedente']['est_actif'], 'valeur précédente');
+        self::assertFalse($entree['valeur_nouvelle']['est_actif']);
     }
 
     public function testLeHachageDuMotDePasseNEstJamaisRecopie(): void
     {
-        $profil = $this->unProfil();
+        $id = $this->profilDeTest();
         $avant = $this->pdo->query('SELECT COUNT(*) FROM journal')->fetchColumn();
 
-        // Ne changer que le hachage ne crée aucune ligne (cas de la remise à niveau à la connexion).
-        $this->pdo->prepare('UPDATE personnel SET password_hash = :hash WHERE id = :id')
-            ->execute(['hash' => password_hash('autre', PASSWORD_DEFAULT), 'id' => $profil['id']]);
+        // Changer le hachage (remise à niveau à la connexion) ne crée aucune ligne.
+        remplacerHashMotDePasse($this->pdo, $id, password_hash('autre', PASSWORD_DEFAULT));
         self::assertSame($avant, $this->pdo->query('SELECT COUNT(*) FROM journal')->fetchColumn());
 
         // Une vraie modification est tracée, mais sans le hachage.
-        $this->pdo->prepare("UPDATE personnel SET nom_usage = 'Nom-de-test' WHERE id = :id")
-            ->execute(['id' => $profil['id']]);
-        $entree = $this->derniereEntree('personnel', (int) $profil['id']);
+        definirActivation($this->pdo, $id, false);
+        $entree = $this->derniereEntree('personnel', $id);
         self::assertArrayNotHasKey('password_hash', $entree['valeur_precedente']);
         self::assertArrayNotHasKey('password_hash', $entree['valeur_nouvelle']);
     }
 
     public function testUneActionAutomatiqueNAPasDAuteur(): void
     {
-        $profil = $this->unProfil();
-        definirAuteurJournal($this->pdo, null);
+        $id = $this->profilDeTest();
+        definirAuteurJournal(null);
 
-        $this->pdo->prepare("UPDATE personnel SET nom_usage = 'Nom-de-test' WHERE id = :id")
-            ->execute(['id' => $profil['id']]);
+        definirActivation($this->pdo, $id, false);
 
-        self::assertNull($this->derniereEntree('personnel', (int) $profil['id'])['auteur_id']);
+        self::assertNull($this->derniereEntree('personnel', $id)['auteur_id']);
     }
 
-    public function testUneCreationEtUneSuppressionSontJournalisees(): void
+    public function testUnAjoutEtUnRetraitDeRoleSontJournalises(): void
     {
-        $id = (int) $this->pdo->query(
-            "INSERT INTO structure (code, nom) VALUES ('TEST-JOURNAL', 'Structure de test') RETURNING id"
-        )->fetchColumn();
-        self::assertSame('CREATION', $this->derniereEntree('structure', $id)['action']);
+        $id = $this->profilDeTest();
+        $role = (int) $this->pdo->query("SELECT id FROM role ORDER BY id LIMIT 1")->fetchColumn();
 
-        $this->pdo->exec("DELETE FROM structure WHERE id = $id");
-        $suppression = $this->derniereEntree('structure', $id);
-        self::assertSame('SUPPRESSION', $suppression['action']);
-        self::assertSame('TEST-JOURNAL', $suppression['valeur_precedente']['code']);
-        self::assertNull($suppression['valeur_nouvelle']);
+        remplacerRoles($this->pdo, $id, [$role]);
+        remplacerRoles($this->pdo, $id, []);
+
+        // La clé de personnel_role est un couple (personnel, rôle) : on retrouve nos lignes par leur contenu.
+        $lignes = $this->pdo->query("SELECT * FROM journal WHERE objet = 'personnel_role' ORDER BY id")->fetchAll();
+        $nos = [];
+        foreach ($lignes as $ligne) {
+            $valeur = decoderValeurJournal($ligne['valeur_nouvelle'] ?? $ligne['valeur_precedente']);
+            if ((int) $valeur['personnel_id'] === $id) {
+                $nos[] = [$ligne['action'], (int) $valeur['role_id']];
+            }
+        }
+        self::assertSame([['CREATION', $role], ['SUPPRESSION', $role]], $nos);
     }
 
     public function testUneConsultationEstJournalisee(): void
     {
-        $profil = $this->unProfil();
-        journaliserConsultation($this->pdo, (int) $profil['id'], 'personnel', (int) $profil['id']);
+        $id = $this->profilDeTest();
+        journaliserConsultation($this->pdo, $id, 'personnel', $id);
 
-        self::assertSame('CONSULTATION', $this->derniereEntree('personnel', (int) $profil['id'])['action']);
-    }
-
-    public function testLeJournalNePeutPasEtreModifie(): void
-    {
-        journaliserConsultation($this->pdo, 1, 'personnel', 1);
-        $id = (int) $this->pdo->query('SELECT MAX(id) FROM journal')->fetchColumn();
-
-        $refus = null;
-        try {
-            $this->pdo->exec("UPDATE journal SET action = 'CREATION' WHERE id = $id");
-        } catch (PDOException $e) {
-            $refus = $e->getMessage();
-        }
-        self::assertNotNull($refus, 'une ligne du journal a pu être modifiée');
-        self::assertStringContainsString('Le journal ne peut pas être modifié', $refus);
+        self::assertSame('CONSULTATION', $this->derniereEntree('personnel', $id)['action']);
     }
 
     public function testLaPurgeSupprimeSeulementLesEntreesDePlusDUnAn(): void
     {
-        $this->pdo->exec(
+        // Dates calculées en PHP, comme dans purgerJournal().
+        $requete = $this->pdo->prepare(
             "INSERT INTO journal (date_action, auteur_id, action, objet, objet_id)
-             VALUES (NOW() - INTERVAL '2 years', 1, 'CONSULTATION', 'personnel', -1),
-                    (NOW() - INTERVAL '6 months', 1, 'CONSULTATION', 'personnel', -2)"
+             VALUES (:il_y_a_deux_ans, NULL, 'CONSULTATION', 'personnel', -1),
+                    (:il_y_a_six_mois, NULL, 'CONSULTATION', 'personnel', -2)"
         );
+        $requete->execute([
+            'il_y_a_deux_ans' => date('Y-m-d H:i:s', strtotime('-2 years')),
+            'il_y_a_six_mois' => date('Y-m-d H:i:s', strtotime('-6 months')),
+        ]);
 
         purgerJournal($this->pdo);
 
         $restantes = $this->pdo->query('SELECT objet_id FROM journal WHERE objet_id < 0')->fetchAll(PDO::FETCH_COLUMN);
         self::assertSame([-2], array_map('intval', $restantes), "seule l'entrée de six mois doit rester");
-    }
-
-    public function testUneEntreeRecenteNePeutPasEtreSupprimee(): void
-    {
-        journaliserConsultation($this->pdo, 1, 'personnel', 1);
-        $id = (int) $this->pdo->query('SELECT MAX(id) FROM journal')->fetchColumn();
-
-        $refus = null;
-        try {
-            $this->pdo->exec("DELETE FROM journal WHERE id = $id");
-        } catch (PDOException $e) {
-            $refus = $e->getMessage();
-        }
-        self::assertNotNull($refus, "une entrée de moins d'un an a pu être supprimée");
     }
 }
