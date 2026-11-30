@@ -174,6 +174,8 @@ function validerActivite(array $v, array $types, array $structures, array $colle
             } elseif ($champ['format'] === 'nombre' && $valeur !== ''
                 && (!is_numeric($valeur) || (float) $valeur <= 0)) {
                 $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être un nombre positif.';
+            } elseif ($champ['format'] === 'date' && $valeur !== '' && !dateValide($valeur)) {
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être une date valide.';
             } elseif (tropLong($valeur, 500)) {
                 $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » est trop long.';
             }
@@ -217,7 +219,8 @@ function composerDescription(array $champs, array $specifiques, string $descript
     foreach ($champs as $nom => $champ) {
         $valeur = $specifiques[$nom] ?? '';
         if ($valeur !== '') {
-            $lignes[] = $champ['libelle'] . ' : ' . $valeur;
+            // Une date est écrite au format français (JJ/MM/AAAA) dans la description.
+            $lignes[] = $champ['libelle'] . ' : ' . ($champ['format'] === 'date' ? dateFr($valeur) : $valeur);
         }
     }
     $texte = implode("\n", $lignes);

@@ -7,11 +7,16 @@
     if (formulaire) {
         // Changer de type n'affiche ou ne masque que les champs propres au type :
         // les champs communs ne sont jamais touchés et gardent donc leur saisie.
+        // Les champs des blocs masqués sont désactivés, donc non envoyés avec le formulaire.
         const selectType = document.getElementById('type_activite_id');
         const blocsType = formulaire.querySelectorAll('[data-champs-type]');
         function afficherChampsDuType() {
             blocsType.forEach(function (bloc) {
-                bloc.hidden = bloc.dataset.champsType !== selectType.value;
+                const visible = bloc.dataset.champsType === selectType.value;
+                bloc.hidden = !visible;
+                bloc.querySelectorAll('input').forEach(function (champ) {
+                    champ.disabled = !visible;
+                });
             });
         }
         selectType.addEventListener('change', afficherChampsDuType);
@@ -57,6 +62,10 @@
                 const proposee = option.value === '' || !collective || option.dataset.collectif === '1';
                 option.hidden = !proposee;
                 option.disabled = !proposee;
+            });
+            // Une catégorie dont aucun type n'est proposé est masquée.
+            selectType.querySelectorAll('optgroup').forEach(function (groupe) {
+                groupe.hidden = !Array.from(groupe.children).some(function (option) { return !option.disabled; });
             });
             if (selectType.selectedOptions.length > 0 && selectType.selectedOptions[0].disabled) {
                 selectType.value = '';
