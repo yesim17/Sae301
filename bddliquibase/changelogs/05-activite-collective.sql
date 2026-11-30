@@ -1,7 +1,7 @@
 -- liquibase formatted sql
 -- US-06 : déclaration d'une activité collective et rattachement des co-participants.
 
---changeset yessim17:types-activite-collective
+--changeset jordi:types-activite-collective
 -- Une activité collective ne peut être que d'un de ces types : projet de recherche, organisation
 -- d'un événement scientifique, gestion d'une plateforme ou encadrement partagé (nouveau type).
 -- La colonne est_collectif permet au formulaire de ne proposer qu'eux en mode « collective ».

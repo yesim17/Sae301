@@ -6,12 +6,19 @@
 /** Statut d'activité exclu du rapport définitif : un brouillon n'a pas encore été soumis. */
 const STATUT_ACTIVITE_BROUILLON = 'brouillon';
 
+/** Seule une participation confirmée fait entrer l'activité d'un collègue dans mon rapport. */
+const STATUT_PARTICIPATION_CONFIRMEE = 'CONFIRME';
+
 /**
- * Activités confirmées d'un personnel sur la période [dateDebut, dateFin], bornes incluses.
- * Les brouillons sont exclus et le libellé du type d'activité est joint à chaque ligne.
+ * Activités du rapport sur la période [dateDebut, dateFin], bornes incluses :
+ * - celles que la personne a déclarées ;
+ * - les activités collectives d'un collègue où sa participation est confirmée
+ *   (une participation en attente ou refusée ne compte pas).
+ * Les brouillons sont toujours exclus. Chaque activité n'apparaît qu'une fois : la jointure sur
+ * activite_participant renvoie au plus une ligne (contrainte unique activite_id + personnel_id).
  *
- * Les dates sont au format AAAA-MM-JJ ; une période inversée ou mal formée lève une exception
- * (le contrôleur valide les entrées avant l'appel, cette vérification reste une garde).
+ * Chaque ligne reçoit est_declarant (bool) et role_participation (rôle confirmé, ou null).
+ * Une période inversée ou mal formée lève une exception (garde : le contrôleur valide déjà).
  */
 function getActivitesConfirmees(PDO $pdo, int $personnelId, string $dateDebut, string $dateFin): array
 {
@@ -23,22 +30,42 @@ function getActivitesConfirmees(PDO $pdo, int $personnelId, string $dateDebut, s
     }
 
     $requete = $pdo->prepare(
-        'SELECT a.id, a.titre, a.description, a.date_activite, a.est_collective, a.statut,
-                t.libelle AS type_libelle
+        'SELECT a.id, a.personnel_id, a.titre, a.description, a.date_activite, a.est_collective, a.statut,
+                t.code AS type_code, t.libelle AS type_libelle, ap.role AS role_participation
          FROM activite a
          LEFT JOIN type_activite t ON t.id = a.type_activite_id
-         WHERE a.personnel_id = :personnel
+         LEFT JOIN activite_participant ap
+                ON ap.activite_id = a.id AND ap.personnel_id = :participant AND ap.statut = :confirme
+         WHERE (a.personnel_id = :personnel OR ap.id IS NOT NULL)
            AND a.date_activite BETWEEN :debut AND :fin
            AND a.statut <> :brouillon
          ORDER BY a.date_activite ASC, a.id ASC'
     );
     $requete->execute([
+        'participant' => $personnelId,
+        'confirme' => STATUT_PARTICIPATION_CONFIRMEE,
         'personnel' => $personnelId,
         'debut' => $dateDebut,
         'fin' => $dateFin,
         'brouillon' => STATUT_ACTIVITE_BROUILLON,
     ]);
-    return $requete->fetchAll();
+
+    $activites = $requete->fetchAll();
+    foreach ($activites as &$activite) {
+        $activite['est_declarant'] = (int) $activite['personnel_id'] === $personnelId;
+    }
+    unset($activite);
+    return $activites;
+}
+
+/** Ma place dans l'activité, pour le PDF et le CSV : « Déclarant » ou « Co-participant (rôle) ». */
+function libelleParticipation(array $activite): string
+{
+    if ($activite['est_declarant'] ?? true) {
+        return 'Déclarant';
+    }
+    $role = trim((string) ($activite['role_participation'] ?? ''));
+    return $role !== '' ? 'Co-participant (' . $role . ')' : 'Co-participant';
 }
 
 // ---------- Statuts et gabarits ----------
@@ -142,7 +169,7 @@ function gabaritsDisponibles(PDO $pdo, int $personnelId, string $statutActuel): 
     $actuel = normaliserStatut($statutActuel);
 
     $gabarits = [];
-    $requete = $pdo->query('SELECT id, code, libelle, statut_requis, description FROM gabarit ORDER BY libelle, code');
+    $requete = $pdo->query('SELECT id, code, libelle, statut_requis, description, annexe FROM gabarit ORDER BY libelle, code');
     foreach ($requete as $gabarit) {
         $canonique = normaliserStatut($gabarit['statut_requis']);
         if (!in_array($canonique, $canoniques, true)) {
@@ -165,7 +192,7 @@ function gabaritParCode(PDO $pdo, string $code): ?array
     if ($code === '') {
         return null;
     }
-    $requete = $pdo->prepare('SELECT id, code, libelle, statut_requis, description FROM gabarit WHERE code = :code');
+    $requete = $pdo->prepare('SELECT id, code, libelle, statut_requis, description, annexe FROM gabarit WHERE code = :code');
     $requete->execute(['code' => $code]);
     return $requete->fetch() ?: null;
 }
@@ -241,6 +268,92 @@ function verifierCompatibiliteGabarit(
     ];
 }
 
+// ---------- Annexes des dossiers de carrière ----------
+
+/**
+ * Mise en page de chaque annexe (colonne gabarit.annexe) : titre du PDF, objet, et rubriques.
+ * Une rubrique regroupe des types d'activité (codes de type_activite) ; une activité d'un type
+ * non listé va dans « Autres activités ». Contenu volontairement simple, à enrichir avec les
+ * documents de la cliente.
+ */
+const ANNEXES_CARRIERE = [
+    'QUALIFICATION_MCF' => [
+        'titre' => 'Qualification aux fonctions de maître de conférences',
+        'fichier' => 'annexe_qualification_mcf',
+        'objet' => 'Cette annexe accompagne le dossier de qualification aux fonctions de maître de conférences. '
+            . 'Elle récapitule les travaux de recherche, la diffusion scientifique et les activités d\'enseignement du doctorant.',
+        'rubriques' => [
+            // Publications écrites, contrats et production technique : travaux de recherche.
+            'Travaux de recherche' => ['PROJ_RECH', 'RECH', 'PUBLI_ARTICLE', 'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE',
+                'PUBLI_PREPRINT', 'CONTRAT', 'LOGICIEL', 'JEU_DONNEES', 'BREVET'],
+            // Communications et rayonnement : diffusion.
+            'Diffusion scientifique' => ['CONF_INVITE', 'PRES_SESSION', 'RELECTURE_ART', 'PUBLI_COMM_ACTES',
+                'PUBLI_COMM_SANS_ACTES', 'EDITORIAL', 'INVITE_MOBILITE', 'VULGARISATION'],
+            'Activités d\'enseignement et encadrement' => ['ENS', 'ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE'],
+            'Responsabilités collectives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER', 'ADM',
+                'MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE'],
+        ],
+    ],
+    'AVANCEMENT' => [
+        'titre' => 'Dossier d\'avancement',
+        'fichier' => 'annexe_avancement',
+        'objet' => 'Cette annexe accompagne le dossier d\'avancement des personnels techniques. '
+            . 'Elle présente les missions techniques assurées et la participation à la vie du laboratoire.',
+        'rubriques' => [
+            'Gestion de plateformes et appui technique' => ['GEST_PLAT', 'ADM', 'LOGICIEL', 'JEU_DONNEES', 'BREVET'],
+            'Participation aux projets de recherche' => ['PROJ_RECH', 'RECH', 'CONTRAT', 'PUBLI_ARTICLE', 'PUBLI_COMM_ACTES',
+                'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE', 'PUBLI_PREPRINT', 'PUBLI_COMM_SANS_ACTES'],
+            'Organisation d\'événements' => ['ORG_EVENT', 'PRES_SESSION'],
+            'Transmission des compétences' => ['ENS', 'ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE', 'VULGARISATION'],
+            'Responsabilités collectives' => ['MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE', 'COMITE_SELECT', 'EXP_DOSSIER'],
+        ],
+    ],
+    'INDEMNITAIRE' => [
+        'titre' => 'Dispositifs indemnitaires',
+        'fichier' => 'annexe_indemnitaire',
+        'objet' => 'Cette annexe accompagne la demande de prime des enseignants-chercheurs. '
+            . 'Elle présente les activités par mission : enseignement, recherche, encadrement et responsabilités collectives.',
+        'rubriques' => [
+            'Enseignement' => ['ENS'],
+            'Recherche' => ['PROJ_RECH', 'RECH', 'CONF_INVITE', 'RELECTURE_ART', 'PUBLI_ARTICLE', 'PUBLI_COMM_ACTES',
+                'PUBLI_OUVRAGE', 'PUBLI_CHAPITRE', 'PUBLI_PREPRINT', 'PUBLI_COMM_SANS_ACTES', 'CONTRAT', 'LOGICIEL',
+                'JEU_DONNEES', 'BREVET', 'EDITORIAL', 'INVITE_MOBILITE', 'VULGARISATION'],
+            'Encadrement' => ['ENCADR_PARTAGE', 'THESE_ENCADREMENT', 'SOUTENANCE'],
+            'Responsabilités collectives et administratives' => ['ORG_EVENT', 'GEST_PLAT', 'COMITE_SELECT', 'EXP_DOSSIER',
+                'PRES_SESSION', 'ADM', 'MANDAT', 'RESP_COLLECTIVE', 'RESP_PEDAGOGIQUE'],
+        ],
+    ],
+];
+
+/** Rubrique de repli pour une activité dont le type n'est rangé dans aucune rubrique de l'annexe. */
+const RUBRIQUE_AUTRES = 'Autres activités';
+
+/** Description de l'annexe d'un gabarit, ou null pour un gabarit de rapport simple. */
+function annexeDuGabarit(array $gabarit): ?array
+{
+    return ANNEXES_CARRIERE[$gabarit['annexe'] ?? ''] ?? null;
+}
+
+/**
+ * Range les activités dans les rubriques d'une annexe, dans l'ordre de l'annexe.
+ * Toutes les rubriques sont renvoyées, même vides ; « Autres activités » seulement si elle sert.
+ */
+function rubriquesAnnexe(array $annexe, array $activites): array
+{
+    $rubriques = array_fill_keys(array_keys($annexe['rubriques']), []);
+    foreach ($activites as $activite) {
+        $cible = RUBRIQUE_AUTRES;
+        foreach ($annexe['rubriques'] as $libelle => $codes) {
+            if (in_array($activite['type_code'] ?? null, $codes, true)) {
+                $cible = $libelle;
+                break;
+            }
+        }
+        $rubriques[$cible][] = $activite;
+    }
+    return $rubriques;
+}
+
 // ---------- Export ----------
 
 /** Formats d'export proposés dans le formulaire. */
@@ -270,7 +383,7 @@ function contenuCsv(array $activites): string
     }
 
     fwrite($flux, "\xEF\xBB\xBF");
-    fputcsv($flux, ['Date', 'Titre', 'Type', 'Nature', 'Statut', 'Description'], ';', '"', '');
+    fputcsv($flux, ['Date', 'Titre', 'Type', 'Nature', 'Statut', 'Description', 'Participation'], ';', '"', '');
     foreach ($activites as $activite) {
         fputcsv($flux, [
             protegerCelluleCsv((string) $activite['date_activite']),
@@ -279,6 +392,7 @@ function contenuCsv(array $activites): string
             $activite['est_collective'] ? 'Collective' : 'Individuelle',
             protegerCelluleCsv(ucfirst((string) $activite['statut'])),
             protegerCelluleCsv((string) ($activite['description'] ?? '')),
+            protegerCelluleCsv(libelleParticipation($activite)),
         ], ';', '"', '');
     }
 
@@ -286,6 +400,15 @@ function contenuCsv(array $activites): string
     $contenu = (string) stream_get_contents($flux);
     fclose($flux);
     return $contenu;
+}
+
+/** HTML du rapport ou de l'annexe (views/Rapport/pdf.php), avant sa conversion en PDF. */
+function htmlRapport(array $activites, array $contexte): string
+{
+    ob_start();
+    extract(['activites' => $activites, 'contexte' => $contexte], EXTR_SKIP);
+    require __DIR__ . '/../views/Rapport/pdf.php';
+    return (string) ob_get_clean();
 }
 
 /**
@@ -304,10 +427,7 @@ function contenuPdf(array $activites, array $contexte): string
         throw new RuntimeException('La librairie Dompdf est absente : lancez « composer install ».');
     }
 
-    ob_start();
-    extract(['activites' => $activites, 'contexte' => $contexte], EXTR_SKIP);
-    require __DIR__ . '/../views/Rapport/pdf.php';
-    $html = (string) ob_get_clean();
+    $html = htmlRapport($activites, $contexte);
 
     $dompdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
     $dompdf->loadHtml($html, 'UTF-8');
@@ -344,7 +464,9 @@ function genererExport(array $activites, array $contexte, string $format): array
         throw new InvalidArgumentException("Format d'export inconnu.");
     }
 
-    $nomBase = 'rapport_activites_' . $contexte['date_debut'] . '_' . $contexte['date_fin'];
+    // Une annexe a son propre nom de fichier, par exemple annexe_avancement_2026-01-01_2026-06-30.pdf.
+    $annexe = annexeDuGabarit($contexte['gabarit'] ?? []);
+    $nomBase = ($annexe['fichier'] ?? 'rapport_activites') . '_' . $contexte['date_debut'] . '_' . $contexte['date_fin'];
     if ($format === 'csv') {
         return [
             'type_mime' => 'text/csv; charset=UTF-8',

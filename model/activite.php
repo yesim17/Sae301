@@ -10,9 +10,24 @@ const STATUTS_ACTIVITE = [
 ];
 
 /**
+ * Catégories du catalogue, dans l'ordre du menu (colonne type_activite.categorie, changelog 09).
+ * Mêmes valeurs que la contrainte chk_type_activite_categorie.
+ */
+const CATEGORIES_ACTIVITE = [
+    'Activités individuelles',
+    'Publications',
+    'Encadrement doctoral',
+    'Contrats et financements',
+    'Production technique',
+    'Rayonnement',
+    'Responsabilités',
+];
+
+/**
  * Champs propres à chaque type du catalogue (table type_activite, colonne code).
  * Un type absent de cette liste n'affiche que les champs communs.
  * La BDD n'a pas de colonnes pour ces champs : ils sont enregistrés en tête de la description.
+ * Formats : texte, nombre (positif) ou date (AAAA-MM-JJ, saisie avec un calendrier).
  */
 const CHAMPS_PAR_TYPE = [
     'ENS' => [
@@ -63,7 +78,135 @@ const CHAMPS_PAR_TYPE = [
         'personne_encadree'  => ['libelle' => 'Personne ou projet encadré', 'format' => 'texte', 'obligatoire' => true],
         'nature_encadrement' => ['libelle' => "Nature de l'encadrement (thèse, stage, projet)", 'format' => 'texte', 'obligatoire' => false],
     ],
+
+    // US-05 : production scientifique (changelog 09). Activités individuelles.
+    'MANDAT' => [
+        'instance'     => ['libelle' => 'Instance (conseil, comité, section CNU)', 'format' => 'texte', 'obligatoire' => true],
+        'role_mandat'  => ['libelle' => "Rôle dans l'instance", 'format' => 'texte', 'obligatoire' => true],
+        'debut_mandat' => ['libelle' => 'Début du mandat', 'format' => 'date', 'obligatoire' => true],
+        'fin_mandat'   => ['libelle' => 'Fin du mandat', 'format' => 'date', 'obligatoire' => false],
+    ],
+
+    // Publications.
+    'PUBLI_ARTICLE' => [
+        'auteurs'      => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'revue'        => ['libelle' => 'Revue', 'format' => 'texte', 'obligatoire' => true],
+        'volume_pages' => ['libelle' => 'Volume, numéro et pages', 'format' => 'texte', 'obligatoire' => false],
+        'doi_url'      => ['libelle' => 'DOI ou URL', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'PUBLI_COMM_ACTES' => [
+        'auteurs'    => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'conference' => ['libelle' => 'Conférence', 'format' => 'texte', 'obligatoire' => true],
+        'pages'      => ['libelle' => 'Pages dans les actes', 'format' => 'texte', 'obligatoire' => false],
+        'doi_url'    => ['libelle' => 'DOI ou URL', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'PUBLI_OUVRAGE' => [
+        'auteurs' => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'editeur' => ['libelle' => 'Éditeur', 'format' => 'texte', 'obligatoire' => true],
+        'isbn'    => ['libelle' => 'ISBN', 'format' => 'texte', 'obligatoire' => false],
+        'doi_url' => ['libelle' => 'DOI ou URL', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'PUBLI_CHAPITRE' => [
+        'auteurs'       => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'titre_ouvrage' => ['libelle' => "Titre de l'ouvrage", 'format' => 'texte', 'obligatoire' => true],
+        'editeur'       => ['libelle' => 'Éditeur', 'format' => 'texte', 'obligatoire' => true],
+        'pages'         => ['libelle' => 'Pages', 'format' => 'texte', 'obligatoire' => false],
+        'isbn'          => ['libelle' => 'ISBN', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'PUBLI_PREPRINT' => [
+        'auteurs' => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'archive' => ['libelle' => 'Archive ouverte (HAL, arXiv)', 'format' => 'texte', 'obligatoire' => true],
+        'doi_url' => ['libelle' => 'DOI ou URL', 'format' => 'texte', 'obligatoire' => true],
+    ],
+    'PUBLI_COMM_SANS_ACTES' => [
+        'auteurs'    => ['libelle' => 'Auteurs', 'format' => 'texte', 'obligatoire' => true],
+        'conference' => ['libelle' => 'Conférence ou séminaire', 'format' => 'texte', 'obligatoire' => true],
+        'lieu'       => ['libelle' => 'Lieu', 'format' => 'texte', 'obligatoire' => false],
+    ],
+
+    // Encadrement doctoral.
+    'THESE_ENCADREMENT' => [
+        'doctorant'          => ['libelle' => 'Doctorant', 'format' => 'texte', 'obligatoire' => true],
+        'sujet_these'        => ['libelle' => 'Sujet de la thèse', 'format' => 'texte', 'obligatoire' => true],
+        'nature_encadrement' => ['libelle' => "Nature de l'encadrement (direction, co-direction, co-encadrement)", 'format' => 'texte', 'obligatoire' => true],
+        'debut_these'        => ['libelle' => 'Date de début de la thèse', 'format' => 'date', 'obligatoire' => true],
+    ],
+    'SOUTENANCE' => [
+        'diplome'       => ['libelle' => 'Diplôme (thèse ou HDR)', 'format' => 'texte', 'obligatoire' => true],
+        'candidat'      => ['libelle' => 'Candidat', 'format' => 'texte', 'obligatoire' => true],
+        'role_jury'     => ['libelle' => 'Rôle dans le jury (directeur, rapporteur, examinateur)', 'format' => 'texte', 'obligatoire' => false],
+        'etablissement' => ['libelle' => 'Établissement', 'format' => 'texte', 'obligatoire' => false],
+    ],
+
+    // Contrats et financements.
+    'CONTRAT' => [
+        'appel_projets' => ['libelle' => 'Appel à projets', 'format' => 'texte', 'obligatoire' => true],
+        'financeur'     => ['libelle' => 'Financeur', 'format' => 'texte', 'obligatoire' => true],
+        'partenaires'   => ['libelle' => 'Partenaires', 'format' => 'texte', 'obligatoire' => false],
+        'debut_contrat' => ['libelle' => 'Date de début', 'format' => 'date', 'obligatoire' => true],
+        'fin_contrat'   => ['libelle' => 'Date de fin', 'format' => 'date', 'obligatoire' => false],
+        'montant'       => ['libelle' => 'Montant global (euros)', 'format' => 'nombre', 'obligatoire' => false],
+    ],
+
+    // Production technique.
+    'LOGICIEL' => [
+        'nom_logiciel' => ['libelle' => 'Nom du logiciel', 'format' => 'texte', 'obligatoire' => true],
+        'depot_url'    => ['libelle' => 'Dépôt ou URL', 'format' => 'texte', 'obligatoire' => true],
+        'licence'      => ['libelle' => 'Licence', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'JEU_DONNEES' => [
+        'nom_jeu'   => ['libelle' => 'Nom du jeu de données', 'format' => 'texte', 'obligatoire' => true],
+        'depot_url' => ['libelle' => 'Dépôt ou URL', 'format' => 'texte', 'obligatoire' => true],
+        'licence'   => ['libelle' => 'Licence', 'format' => 'texte', 'obligatoire' => false],
+    ],
+    'BREVET' => [
+        'nom_brevet'    => ['libelle' => 'Intitulé du brevet', 'format' => 'texte', 'obligatoire' => true],
+        'numero_brevet' => ['libelle' => 'Numéro de brevet', 'format' => 'texte', 'obligatoire' => true],
+        'date_depot'    => ['libelle' => 'Date de dépôt', 'format' => 'date', 'obligatoire' => true],
+        'depot_url'     => ['libelle' => 'Dépôt ou URL', 'format' => 'texte', 'obligatoire' => false],
+    ],
+
+    // Rayonnement.
+    'EDITORIAL' => [
+        'revue_collection'  => ['libelle' => 'Revue ou collection', 'format' => 'texte', 'obligatoire' => true],
+        'nature_editoriale' => ['libelle' => "Nature (comité de rédaction, édition d'un numéro)", 'format' => 'texte', 'obligatoire' => true],
+    ],
+    'INVITE_MOBILITE' => [
+        'etablissement' => ['libelle' => "Établissement d'accueil ou d'origine", 'format' => 'texte', 'obligatoire' => true],
+        'nature_sejour' => ['libelle' => "Nature (chercheur invité, séjour à l'étranger)", 'format' => 'texte', 'obligatoire' => true],
+        'pays'          => ['libelle' => 'Pays', 'format' => 'texte', 'obligatoire' => false],
+        'duree_jours'   => ['libelle' => 'Durée (jours)', 'format' => 'nombre', 'obligatoire' => false],
+    ],
+    'VULGARISATION' => [
+        'support'     => ['libelle' => 'Support (conférence grand public, presse, radio, site web)', 'format' => 'texte', 'obligatoire' => true],
+        'public_vise' => ['libelle' => 'Public visé', 'format' => 'texte', 'obligatoire' => false],
+        'lien'        => ['libelle' => 'Lien', 'format' => 'texte', 'obligatoire' => false],
+    ],
+
+    // Responsabilités.
+    'RESP_COLLECTIVE' => [
+        'instance' => ['libelle' => 'Instance (laboratoire, conseil, université)', 'format' => 'texte', 'obligatoire' => true],
+        'fonction' => ['libelle' => 'Fonction occupée', 'format' => 'texte', 'obligatoire' => true],
+    ],
+    'RESP_PEDAGOGIQUE' => [
+        'formation'             => ['libelle' => 'Formation', 'format' => 'texte', 'obligatoire' => true],
+        'diplome'               => ['libelle' => 'Diplôme', 'format' => 'texte', 'obligatoire' => false],
+        'nature_responsabilite' => ['libelle' => 'Nature de la responsabilité', 'format' => 'texte', 'obligatoire' => true],
+    ],
 ];
+
+/**
+ * Regroupe les types du catalogue par catégorie, dans l'ordre de CATEGORIES_ACTIVITE, pour le menu.
+ * Une catégorie sans type n'apparaît pas ; une catégorie inconnue est placée à la fin.
+ */
+function typesParCategorie(array $types): array
+{
+    $groupes = array_fill_keys(CATEGORIES_ACTIVITE, []);
+    foreach ($types as $type) {
+        $groupes[$type['categorie'] ?? 'Autres'][] = $type;
+    }
+    return array_filter($groupes);
+}
 
 /** Colonnes autorisées pour le tri (liste blanche : ces valeurs vont directement dans le SQL). */
 const TRIS_ACTIVITE = [

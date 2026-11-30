@@ -15,7 +15,7 @@ final class ExportRapportTest extends RapportTestCase
         self::assertSame("\xEF\xBB\xBF", substr($csv, 0, 3), 'BOM UTF-8');
 
         $lignes = explode("\n", substr($csv, 3));
-        self::assertSame('Date;Titre;Type;Nature;Statut;Description', $lignes[0] ?? null, 'en-tête');
+        self::assertSame('Date;Titre;Type;Nature;Statut;Description;Participation', $lignes[0] ?? null, 'en-tête');
         self::assertGreaterThanOrEqual(4, count($lignes), 'lignes manquantes dans le CSV');
     }
 
