@@ -5,4 +5,4 @@
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'postgres');
 define('DB_USER', 'postgres');
-define('DB_PASS', 'admin'); // À modifier avec ton vrai mot de passe
+define('DB_PASS', 'password'); // À modifier avec ton vrai mot de passe

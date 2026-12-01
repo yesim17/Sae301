@@ -8,6 +8,7 @@ $menu = [
     'alertes'     => 'Alertes',
     'delegations' => 'Délégations',
     'personnels'  => 'Profils',
+    'organisation' => 'Organisation',
     'grille'      => 'Grille des droits',
     'journal'     => 'Journal',
     'campagnes'   => 'Campagnes',

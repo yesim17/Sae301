@@ -99,7 +99,68 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
 </form>
 
 <?php if ($profil !== null): ?>
-    <?php // Historique du profil : un changement de statut, de nom d'usage ou de quotité ne fait jamais disparaître l'ancienne valeur. ?>
+    <?php // US-04 : rattachements aux groupes. Plusieurs groupes en même temps sont possibles ;
+          // un rattachement terminé reste dans l'historique plus bas. ?>
+    <?php $enCours = rattachementsEnCours($rattachements); ?>
+    <section class="carte" aria-labelledby="titre-rattachements">
+        <h2 id="titre-rattachements">Rattachements aux groupes</h2>
+        <?php if (!$enCours): ?>
+            <p class="aide">Aucun rattachement en cours.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Groupe</th><th scope="col">Département</th><th scope="col">Depuis le</th><th scope="col">Terminer</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($enCours as $rattachement): ?>
+                            <tr>
+                                <td><?= e($rattachement['groupe']) ?></td>
+                                <td><?= e($rattachement['departement'] ?? '—') ?></td>
+                                <td><?= e(dateFr($rattachement['date_debut'])) ?></td>
+                                <td>
+                                    <form method="post" action="<?= e(lien('rattachement-terminer')) ?>">
+                                        <?= champCsrf() ?>
+                                        <input type="hidden" name="personnel_id" value="<?= (int) $profil['id'] ?>">
+                                        <input type="hidden" name="rattachement_id" value="<?= (int) $rattachement['id'] ?>">
+                                        <label for="fin-<?= (int) $rattachement['id'] ?>">Date de fin</label>
+                                        <input type="date" id="fin-<?= (int) $rattachement['id'] ?>" name="date_fin" required>
+                                        <button type="submit" class="bouton bouton-secondaire">Terminer</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Ajouter un rattachement</h3>
+        <?php if (!$groupes): ?>
+            <p class="aide">Aucun groupe n'existe encore : créez-en un dans la page « Organisation ».</p>
+        <?php else: ?>
+            <form method="post" action="<?= e(lien('rattachement-ajouter')) ?>">
+                <?= champCsrf() ?>
+                <input type="hidden" name="personnel_id" value="<?= (int) $profil['id'] ?>">
+                <div class="champ">
+                    <label for="entite_id">Groupe <span class="requis">*</span></label>
+                    <select id="entite_id" name="entite_id" required>
+                        <option value="">Choisir un groupe</option>
+                        <?php foreach ($groupes as $groupe): ?>
+                            <option value="<?= (int) $groupe['id'] ?>"><?= e($groupe['departement'] . ' › ' . $groupe['nom']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="champ">
+                    <label for="date_debut_rattachement">Date de début <span class="requis">*</span></label>
+                    <input type="date" id="date_debut_rattachement" name="date_debut" required>
+                </div>
+                <button type="submit" class="bouton">Rattacher</button>
+            </form>
+        <?php endif; ?>
+    </section>
+
+    <?php // Historique du profil : un changement de statut, de nom d'usage, de quotité ou de rattachement ne fait jamais disparaître l'ancienne valeur. ?>
     <section class="carte">
         <h2>Historique du profil</h2>
         <?php if (!$profil['est_actif']): ?>
@@ -149,6 +210,29 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
                                 </td>
                                 <td><?= e(dateFr($periode['date_debut'])) ?></td>
                                 <td><?= $periode['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($periode['date_fin'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Rattachements</h3>
+        <?php if (!$rattachements): ?>
+            <p class="aide">Aucun rattachement enregistré.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Groupe</th><th scope="col">Département</th><th scope="col">Du</th><th scope="col">Au</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($rattachements as $rattachement): ?>
+                            <tr>
+                                <td><?= e($rattachement['groupe']) ?></td>
+                                <td><?= e($rattachement['departement'] ?? '—') ?></td>
+                                <td><?= e(dateFr($rattachement['date_debut'])) ?></td>
+                                <td><?= $rattachement['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($rattachement['date_fin'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
