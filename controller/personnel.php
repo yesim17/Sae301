@@ -1,9 +1,11 @@
 <?php
 // controller/personnel.php
-// Gestion administrative des profils : création, correction d'identité, statut, quotité, désactivation.
+// Gestion administrative des profils : création, correction d'identité, statut, quotité,
+// rattachements aux groupes (US-04), désactivation.
 
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
+require_once __DIR__ . '/../model/organisation.php';
 
 function pageListePersonnels(PDO $pdo): void
 {
@@ -191,6 +193,9 @@ function pageFormulairePersonnel(PDO $pdo): void
         'historiqueNomsUsage' => $profil !== null ? historiqueNomsUsage($pdo, $id) : [],
         'historiqueQuotites' => $profil !== null ? historiqueQuotites($pdo, $id) : [],
         'quotiteEnCours' => $quotiteEnCours,
+        // US-04 : rattachements aux groupes (en cours et terminés) et groupes proposés pour en ajouter un.
+        'rattachements' => $profil !== null ? rattachementsDuPersonnel($pdo, $id) : [],
+        'groupes' => groupesActifs($pdo),
     ]);
 }
 
@@ -224,4 +229,48 @@ function changerActivation(PDO $pdo): void
     flash('succes', 'Le profil de ' . nomComplet($profil) . ' a été '
         . ($activer ? 'réactivé.' : 'désactivé. Son historique est conservé.'));
     rediriger('personnels');
+}
+
+// ---------- Rattachements aux groupes (US-04) ----------
+
+/** Rattache le profil à un groupe à partir d'une date de début (formulaire de la fiche du profil). */
+function ajouterRattachementDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+    $entiteId = idDepuis(post('entite_id'));
+    $dateDebut = post('date_debut');
+
+    $erreurs = validerRattachement($pdo, $id, $entiteId, $dateDebut);
+    if ($erreurs) {
+        // On affiche toutes les erreurs ensemble en haut de la fiche.
+        flash('erreur', implode(' ', $erreurs));
+    } else {
+        ajouterRattachement($pdo, $id, $entiteId, $dateDebut);
+        flash('succes', nomComplet($profil) . ' est rattaché(e) au groupe à partir du ' . dateFr($dateDebut) . '.');
+    }
+    rediriger('personnel-form', ['id' => $id]);
+}
+
+/** Termine un rattachement en cours à une date de fin ; il reste visible dans l'historique. */
+function terminerRattachementDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+
+    $erreur = terminerRattachement($pdo, idDepuis(post('rattachement_id')), $id, post('date_fin'));
+    if ($erreur !== null) {
+        flash('erreur', $erreur);
+    } else {
+        flash('succes', 'Le rattachement est terminé au ' . dateFr(post('date_fin')) . ". Il reste dans l'historique du profil.");
+    }
+    rediriger('personnel-form', ['id' => $id]);
 }
