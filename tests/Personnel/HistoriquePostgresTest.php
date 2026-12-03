@@ -69,18 +69,22 @@ final class HistoriquePostgresTest extends TestCase
         enregistrerNomUsage($this->pdo, $id, 'Ancien-nom');
         enregistrerNomUsage($this->pdo, $id, 'Nouveau-nom', true);
 
-        $requete = $this->pdo->prepare(
-            "SELECT action, valeur_nouvelle->>'nom_usage' AS nom_usage FROM journal
-             WHERE objet = 'personnel_nom_usage_historique' AND (valeur_nouvelle->>'personnel_id')::int = :id
-             ORDER BY id"
-        );
-        $requete->execute(['id' => $id]);
-        $lignes = $requete->fetchAll();
+        // Le journal garde la ligne au format JSON : on la décode en PHP pour garder celles de ce profil.
+        $lignes = $this->pdo->query(
+            "SELECT action, valeur_nouvelle FROM journal WHERE objet = 'personnel_nom_usage_historique' ORDER BY id"
+        )->fetchAll();
+        $suivi = [];
+        foreach ($lignes as $ligne) {
+            $valeur = decoderValeurJournal($ligne['valeur_nouvelle']);
+            if ($valeur !== null && (int) $valeur['personnel_id'] === $id) {
+                $suivi[] = [$ligne['action'], $valeur['nom_usage']];
+            }
+        }
 
         // Ouverture de la 1re période, clôture de la 1re (date de fin), ouverture de la 2e.
         self::assertSame(
             [['CREATION', 'Ancien-nom'], ['MODIFICATION', 'Ancien-nom'], ['CREATION', 'Nouveau-nom']],
-            array_map(fn ($l) => [$l['action'], $l['nom_usage']], $lignes)
+            $suivi
         );
     }
 }

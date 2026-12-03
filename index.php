@@ -26,7 +26,7 @@ $page = '';
 
 try {
     // Tant que la personne connectée n'est pas chargée, les actions sont tracées comme automatiques.
-    definirAuteurJournal($pdo, null);
+    definirAuteurJournal(null);
     // Les entrées du journal plus anciennes que la durée de conservation sont supprimées.
     purgerJournal($pdo);
 
@@ -42,7 +42,7 @@ try {
         } else {
             $nbAlertes = compterAlertesNonLues($pdo, $moi['id']);
             // À partir d'ici, toute création, modification ou suppression est attribuée à cette personne.
-            definirAuteurJournal($pdo, (int) $moi['id']);
+            definirAuteurJournal((int) $moi['id']);
         }
     }
 

@@ -63,7 +63,8 @@ final class MotDePasseTest extends SecuriteTestCase
     public function testRemplaceUnHachageDeLaMigrationSqlParLAlgorithmeActuel(): void
     {
         $pdo = $this->baseDeTest();
-        // Même format que crypt(..., gen_salt('bf')) de pgcrypto, utilisé par la migration 04.
+        // Format $2a$ : celui des mots de passe hachés par l'ancienne version de la migration 04,
+        // encore présents dans les bases créées avant sa simplification.
         $ancien = crypt('1234', '$2a$04$' . str_repeat('a', 22));
         $requete = $pdo->prepare('UPDATE personnel SET password_hash = :hash WHERE id = 1');
         $requete->execute(['hash' => $ancien]);

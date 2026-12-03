@@ -30,7 +30,7 @@
 <section class="carte texte-information">
     <h2>Les données traitées</h2>
     <ul>
-        <li>Identité : nom, nom d'usage, prénom, statut, rattachement dans le laboratoire.</li>
+        <li>Identité : nom, nom d'usage, prénom, statut, quotité de recherche, rattachement dans le laboratoire.</li>
         <li>Identifiants scientifiques : ORCID, IdHAL, IdRef.</li>
         <li>Activités déclarées : publications, projets, encadrements, expertises, responsabilités, etc.</li>
         <li>Données d'enseignement transmises par le service de gestion des enseignements de l'établissement.</li>
@@ -74,7 +74,7 @@
         <li><strong>Accès</strong> : vos activités sont visibles dans « Mon dossier », et vous pouvez les
             exporter à tout moment depuis « Mon rapport ».</li>
         <li><strong>Rectification</strong> : pour vos données administratives (nom, nom d'usage, statut,
-            rattachement), adressez-vous au gestionnaire administratif RH du laboratoire ; pour une activité,
+            quotité de recherche, rattachement), adressez-vous au gestionnaire administratif RH du laboratoire ; pour une activité,
             à l'administrateur fonctionnel.</li>
         <li><strong>Toute autre demande</strong> : écrivez au délégué à la protection des données (DPO) de
             l'établissement.</li>
