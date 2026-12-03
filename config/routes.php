@@ -20,6 +20,10 @@ return [
     'personnels'           => ['personnel', 'pageListePersonnels', 'PROFIL_DISABLE'],
     'personnel-form'       => ['personnel', 'pageFormulairePersonnel', 'PROFIL_DISABLE'],
     'personnel-activation' => ['personnel', 'changerActivation', 'PROFIL_DISABLE'],
+    // US-04 : organisation du laboratoire et rattachement des personnels aux groupes (gestionnaire RH).
+    'organisation'         => ['organisation', 'pageOrganisation', 'PROFIL_DISABLE'],
+    'rattachement-ajouter' => ['personnel', 'ajouterRattachementDuProfil', 'PROFIL_DISABLE'],
+    'rattachement-terminer'=> ['personnel', 'terminerRattachementDuProfil', 'PROFIL_DISABLE'],
 
     'delegations'          => ['droits', 'pageDelegations', 'connecte'],
     'delegation-revoquer'  => ['droits', 'annulerDelegation', 'connecte'],

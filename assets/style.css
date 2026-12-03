@@ -244,3 +244,7 @@ tbody th { font-weight: 400; }
     .ligne-participant { grid-template-columns: 1fr; gap: .5rem; }
     .session { width: 100%; justify-content: space-between; }
 }
+
+/* US-04 : arbre de l'organisation du laboratoire (laboratoire > départements > groupes). */
+.arbre { list-style: none; margin: .25rem 0; padding-left: 1.25rem; border-left: 2px solid #d0d7de; }
+.arbre > li { margin: .35rem 0; }
