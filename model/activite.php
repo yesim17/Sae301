@@ -3,6 +3,7 @@
 // Déclaration, recherche et consultation des activités.
 
 require_once __DIR__ . '/participation.php';
+require_once __DIR__ . '/journal.php';
 
 const STATUTS_ACTIVITE = [
     'brouillon' => 'Brouillon',
@@ -217,12 +218,6 @@ const TRIS_ACTIVITE = [
     'statut' => 'a.statut',
 ];
 
-/** Expression SQL qui retire les accents et les majuscules, sans extension PostgreSQL. */
-function sansAccents(string $expression): string
-{
-    return "LOWER(translate($expression, 'àâäéèêëîïôöùûüÿçÀÂÄÉÈÊËÎÏÔÖÙÛÜŸÇ', 'aaaeeeeiioouuuycaaaeeeeiioouuuyc'))";
-}
-
 /**
  * Dossier personnel : activités déclarées par la personne, ou auxquelles elle a confirmé sa participation.
  * Une participation en attente ou refusée n'y figure donc pas.
@@ -240,14 +235,12 @@ function rechercherMesActivites(PDO $pdo, int $moi, array $filtres): array
     $params = ['moi1' => $moi, 'moi2' => $moi];
 
     if ($filtres['q'] !== '') {
-        // La recherche plein texte gère les variantes de mots, LIKE les mots partiels et sans accents.
-        $motifSql = sansAccents(':motif1');
-        $motifSql2 = sansAccents(':motif2');
-        $sql .= " AND (to_tsvector('french', a.titre) @@ plainto_tsquery('french', :q)
-                       OR " . sansAccents('a.titre') . " LIKE $motifSql
-                       OR " . sansAccents('a.description') . " LIKE $motifSql2)";
+        // ILIKE : comme LIKE, mais sans tenir compte des majuscules. Le mot cherché peut être
+        // n'importe où dans le titre ou la description (d'où les % autour).
+        // addcslashes() protège les caractères % et _ tapés par l'utilisateur, qui ont un sens pour LIKE.
+        $sql .= ' AND (a.titre ILIKE :motif1 OR a.description ILIKE :motif2)';
         $motif = '%' . addcslashes($filtres['q'], '%_\\') . '%';
-        $params += ['q' => $filtres['q'], 'motif1' => $motif, 'motif2' => $motif];
+        $params += ['motif1' => $motif, 'motif2' => $motif];
     }
     if ($filtres['du'] !== '') {
         $sql .= ' AND a.date_activite >= :du';
@@ -301,6 +294,8 @@ function creerActivite(PDO $pdo, array $a, array $participants, string $nomDecla
         'structure' => $a['structure_id'],
     ]);
     $id = (int) $requete->fetchColumn();
+    $requete->closeCursor();
+    journaliserChangement($pdo, 'activite', ['id' => $id], null);
 
     foreach ($participants as $participant) {
         ajouterParticipant($pdo, $id, $a['titre'], $participant['personnel_id'], $participant['role'], $nomDeclarant);
@@ -369,12 +364,24 @@ function soumettreActivites(PDO $pdo, array $ids, int $declarant): int
     if (!$ids) {
         return 0;
     }
+    $ids = array_map('intval', array_values($ids));
+    // On garde chaque activité telle qu'elle était, pour le journal.
+    $avant = [];
+    foreach ($ids as $id) {
+        $avant[$id] = ligneJournal($pdo, 'activite', ['id' => $id]);
+    }
+
     $marques = implode(',', array_fill(0, count($ids), '?'));
     $requete = $pdo->prepare(
         "UPDATE activite SET statut = 'soumise', mis_a_jour_le = NOW()
          WHERE personnel_id = ? AND statut = 'brouillon' AND id IN ($marques)
            AND NOT periode_gelee(date_activite, personnel_id)"
     );
-    $requete->execute(array_merge([$declarant], array_values($ids)));
+    $requete->execute(array_merge([$declarant], $ids));
+
+    // journaliserChangement() n'écrit rien pour une activité qui n'a pas changé (pas un brouillon, pas au déclarant).
+    foreach ($ids as $id) {
+        journaliserChangement($pdo, 'activite', ['id' => $id], $avant[$id]);
+    }
     return $requete->rowCount();
 }

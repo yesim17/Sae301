@@ -1,3 +1,5 @@
+
+
 <?php
 // Page du journal : qui a fait quoi, quand, et quelle était la valeur précédente.
 ?>
@@ -8,7 +10,7 @@
 <p class="aide">
     Chaque création, modification ou suppression est enregistrée automatiquement avec son auteur,
     sa date et la valeur précédente, ainsi que chaque consultation du dossier d'une autre personne.
-    Le journal ne peut pas être modifié, et ses entrées sont conservées un an.
+    Le site ne permet ni de modifier ni de supprimer une entrée : elles sont effacées automatiquement au bout d'un an.
     Seules les <?= (int) LIMITE_AFFICHAGE_JOURNAL ?> entrées les plus récentes sont affichées.
 </p>
 

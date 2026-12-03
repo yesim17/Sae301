@@ -2,6 +2,8 @@
 // model/droits.php
 // Grille de permissions (rôles x permissions) et délégations temporaires.
 
+require_once __DIR__ . '/journal.php';
+
 /**
  * Règle fixe, qui ne dépend pas de la grille : le titulaire de l'un de ces rôles (gestionnaire RH)
  * n'accède jamais au contenu scientifique des activités, même s'il détient un autre rôle
@@ -180,11 +182,15 @@ function enregistrerGrille(PDO $pdo, array $cases): void
 
     $suppression = $pdo->prepare('DELETE FROM role_permission WHERE role_id = :role AND permission_id = :permission');
     foreach (array_diff_key($existantes, $voulues) as [$role, $permission]) {
+        $cle = ['role_id' => $role, 'permission_id' => $permission];
+        $avant = ligneJournal($pdo, 'role_permission', $cle);
         $suppression->execute(['role' => $role, 'permission' => $permission]);
+        journaliserChangement($pdo, 'role_permission', $cle, $avant);
     }
     $insertion = $pdo->prepare('INSERT INTO role_permission (role_id, permission_id) VALUES (:role, :permission)');
     foreach (array_diff_key($voulues, $existantes) as [$role, $permission]) {
         $insertion->execute(['role' => $role, 'permission' => $permission]);
+        journaliserChangement($pdo, 'role_permission', ['role_id' => $role, 'permission_id' => $permission], null);
     }
     $pdo->commit();
 }
@@ -194,7 +200,15 @@ function enregistrerGrille(PDO $pdo, array $cases): void
 /** Révocation automatique : toute délégation dont la date de fin est passée devient inactive. */
 function revoquerDelegationsEchues(PDO $pdo): void
 {
-    $pdo->exec('UPDATE delegation_droit SET est_actif = FALSE WHERE est_actif AND date_fin <= NOW()');
+    // On repère d'abord les délégations concernées, pour garder leur valeur avant la modification dans le journal.
+    $echues = $pdo->query('SELECT id FROM delegation_droit WHERE est_actif = TRUE AND date_fin <= NOW()')
+        ->fetchAll(PDO::FETCH_COLUMN);
+    $revocation = $pdo->prepare('UPDATE delegation_droit SET est_actif = FALSE WHERE id = :id');
+    foreach ($echues as $id) {
+        $avant = ligneJournal($pdo, 'delegation_droit', ['id' => (int) $id]);
+        $revocation->execute(['id' => $id]);
+        journaliserChangement($pdo, 'delegation_droit', ['id' => (int) $id], $avant);
+    }
 }
 
 /** Rôles détenus en propre : ce sont les seuls que l'on peut déléguer. */
@@ -213,7 +227,8 @@ function creerDelegation(PDO $pdo, int $donneur, int $delegataire, int $role, st
 {
     $requete = $pdo->prepare(
         'INSERT INTO delegation_droit (donneur_ordre_id, delegataire_id, role_id, date_debut, date_fin)
-         VALUES (:donneur, :delegataire, :role, :debut, :fin)'
+         VALUES (:donneur, :delegataire, :role, :debut, :fin)
+         RETURNING id'
     );
     $requete->execute([
         'donneur' => $donneur,
@@ -222,6 +237,9 @@ function creerDelegation(PDO $pdo, int $donneur, int $delegataire, int $role, st
         'debut' => $debut,
         'fin' => $fin,
     ]);
+    $id = (int) $requete->fetchColumn();
+    $requete->closeCursor();
+    journaliserChangement($pdo, 'delegation_droit', ['id' => $id], null);
 }
 
 /** Délégations d'une personne. $colonne vaut 'donneur_ordre_id' ou 'delegataire_id'. */
@@ -250,10 +268,15 @@ function delegationsDe(PDO $pdo, string $colonne, int $personnelId): array
 /** Seul le donneur peut révoquer sa délégation. Renvoie false si rien n'a été révoqué. */
 function revoquerDelegation(PDO $pdo, int $id, int $donneur): bool
 {
+    $avant = ligneJournal($pdo, 'delegation_droit', ['id' => $id]);
     $requete = $pdo->prepare(
         'UPDATE delegation_droit SET est_actif = FALSE
-         WHERE id = :id AND donneur_ordre_id = :donneur AND est_actif'
+         WHERE id = :id AND donneur_ordre_id = :donneur AND est_actif = TRUE'
     );
     $requete->execute(['id' => $id, 'donneur' => $donneur]);
-    return $requete->rowCount() > 0;
+    if ($requete->rowCount() === 0) {
+        return false;
+    }
+    journaliserChangement($pdo, 'delegation_droit', ['id' => $id], $avant);
+    return true;
 }

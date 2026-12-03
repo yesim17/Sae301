@@ -2,7 +2,7 @@
 // tests/Securite/JournalTest.php
 // US-01 : journal des actions et des consultations, et gestionnaire RH privé du contenu scientifique
 // sur la page détail d'une activité. Base SQLite en mémoire (voir SecuriteTestCase).
-// Les déclencheurs PostgreSQL du journal sont testés à part, dans JournalPostgresTest.
+// Le même journal est aussi testé sur la vraie base PostgreSQL, dans JournalPostgresTest.
 
 declare(strict_types=1);
 
@@ -29,11 +29,6 @@ final class JournalTest extends SecuriteTestCase
                 type_activite_id INTEGER, structure_id INTEGER
             );
             CREATE TABLE activite_participant (id INTEGER PRIMARY KEY, activite_id INTEGER, personnel_id INTEGER, role TEXT);
-            CREATE TABLE journal (
-                id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
-                action TEXT NOT NULL, objet TEXT NOT NULL, objet_id INTEGER,
-                valeur_precedente TEXT, valeur_nouvelle TEXT
-            );
             INSERT INTO structure (id, code, nom) VALUES (1, 'LAB', 'Laboratoire');
             UPDATE personnel SET structure_id = 1;
             INSERT INTO activite (id, personnel_id, titre, description, date_activite, est_collective, statut, structure_id)
@@ -142,6 +137,89 @@ final class JournalTest extends SecuriteTestCase
         self::assertSame('oui', texteValeurJournal(true));
         self::assertSame('a b', texteValeurJournal("a\n  b"));
         self::assertSame(10, mb_strlen(texteValeurJournal(str_repeat('é', 50), 10), 'UTF-8'));
+    }
+
+    // ---------- Écriture du journal par le modèle ----------
+
+    /** Entrées du journal pour une table, dans l'ordre d'écriture, avec le JSON décodé. */
+    private function entrees(PDO $pdo, string $objet): array
+    {
+        $requete = $pdo->prepare('SELECT * FROM journal WHERE objet = :objet ORDER BY id');
+        $requete->execute(['objet' => $objet]);
+        $lignes = $requete->fetchAll();
+        foreach ($lignes as &$ligne) {
+            $ligne['valeur_precedente'] = decoderValeurJournal($ligne['valeur_precedente']);
+            $ligne['valeur_nouvelle'] = decoderValeurJournal($ligne['valeur_nouvelle']);
+        }
+        return $lignes;
+    }
+
+    public function testLaGrilleEstJournaliseeCaseParCase(): void
+    {
+        $pdo = $this->base();
+        $casesAvant = (int) $pdo->query('SELECT COUNT(*) FROM role_permission')->fetchColumn();
+        definirAuteurJournal(1);
+
+        // On garde (1,1) et (3,3), on retire tout le reste, on ajoute (3,1).
+        enregistrerGrille($pdo, [[1, 1], [3, 3], [3, 1]]);
+
+        $entrees = $this->entrees($pdo, 'role_permission');
+        $actions = array_count_values(array_column($entrees, 'action'));
+        self::assertSame($casesAvant - 2, $actions['SUPPRESSION'], 'une entrée par case décochée');
+        self::assertSame(1, $actions['CREATION'], 'une entrée pour la case ajoutée');
+        self::assertArrayNotHasKey('MODIFICATION', $actions);
+
+        $creation = $entrees[count($entrees) - 1];
+        self::assertSame(['role_id' => 3, 'permission_id' => 1], $creation['valeur_nouvelle']);
+        self::assertNull($creation['valeur_precedente']);
+        self::assertSame(1, (int) $creation['auteur_id']);
+    }
+
+    public function testUneDelegationEstJournaliseeDeSaCreationASaRevocation(): void
+    {
+        $pdo = $this->base();
+        definirAuteurJournal(1);
+        creerDelegation($pdo, 1, 3, 1, '2026-01-01', '2026-12-31');
+        $id = (int) $pdo->query('SELECT MAX(id) FROM delegation_droit')->fetchColumn();
+
+        self::assertTrue(revoquerDelegation($pdo, $id, 1));
+
+        $entrees = $this->entrees($pdo, 'delegation_droit');
+        self::assertSame(['CREATION', 'MODIFICATION'], array_column($entrees, 'action'));
+        self::assertSame($id, (int) $entrees[1]['objet_id']);
+        self::assertSame(1, (int) $entrees[1]['valeur_precedente']['est_actif'], 'valeur avant la révocation');
+        self::assertSame(0, (int) $entrees[1]['valeur_nouvelle']['est_actif'], 'valeur après la révocation');
+    }
+
+    public function testUneRevocationAutomatiqueNAPasDAuteur(): void
+    {
+        $pdo = $this->base();
+        definirAuteurJournal(null);
+        creerDelegation($pdo, 1, 3, 1, '2020-01-01', '2020-12-31');
+
+        revoquerDelegationsEchues($pdo);
+
+        $entrees = $this->entrees($pdo, 'delegation_droit');
+        self::assertSame('MODIFICATION', $entrees[1]['action']);
+        self::assertNull($entrees[1]['auteur_id']);
+    }
+
+    public function testRienNEstEcritSiLaLigneNaPasChange(): void
+    {
+        $pdo = $this->base();
+        $avant = ligneJournal($pdo, 'personnel', ['id' => 1]);
+
+        journaliserChangement($pdo, 'personnel', ['id' => 1], $avant);
+
+        self::assertSame([], $this->entrees($pdo, 'personnel'));
+        self::assertArrayNotHasKey('password_hash', $avant, "le hachage du mot de passe n'est jamais recopié");
+    }
+
+    public function testSeulesLesTablesSuiviesSontAcceptees(): void
+    {
+        // Le nom de la table est écrit dans la requête : il doit faire partie de la liste OBJETS_JOURNAL.
+        $this->expectException(InvalidArgumentException::class);
+        ligneJournal($this->base(), 'journal', ['id' => 1]);
     }
 
     // ---------- Enregistrements qui ne touchent que ce qui change ----------
