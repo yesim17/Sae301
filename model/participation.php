@@ -3,6 +3,7 @@
 // Co-participants d'une activité collective et alertes associées.
 
 require_once __DIR__ . '/journal.php';
+require_once __DIR__ . '/gel.php';
 
 const STATUTS_PARTICIPATION = [
     'EN_ATTENTE' => 'En attente',
@@ -32,6 +33,8 @@ function ajouterParticipant(
     string $role,
     string $nomDeclarant
 ): void {
+    // US-14 : pas d'ajout dans une période gelée (lève une PeriodeGeleeException).
+    verifierParticipationModifiable($pdo, $activiteId, $personnelId);
     $requete = $pdo->prepare(
         'INSERT INTO activite_participant (activite_id, personnel_id, role)
          VALUES (:activite, :personnel, :role) RETURNING id'
@@ -61,6 +64,11 @@ function ajouterParticipant(
 function retirerParticipant(PDO $pdo, int $participationId, int $declarantId): bool
 {
     $avant = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
+    if ($avant === null) {
+        return false;
+    }
+    // US-14 : pas de retrait dans une période gelée (lève une PeriodeGeleeException).
+    verifierParticipationModifiable($pdo, (int) $avant['activite_id'], (int) $avant['personnel_id']);
     // La sous-requête vérifie que l'activité appartient bien au déclarant.
     $requete = $pdo->prepare(
         "DELETE FROM activite_participant
@@ -128,6 +136,11 @@ function alertesDe(PDO $pdo, int $personnelId): array
  */
 function repondreParticipation(PDO $pdo, int $participationId, int $personnelId, string $statut): bool
 {
+    // US-14 : pas de réponse dans une période gelée (vérifié avant d'ouvrir la transaction).
+    $participation = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
+    if ($participation !== null) {
+        verifierParticipationModifiable($pdo, (int) $participation['activite_id'], (int) $participation['personnel_id']);
+    }
     $pdo->beginTransaction();
     $avant = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
     $requete = $pdo->prepare(

@@ -4,6 +4,7 @@
 
 require_once __DIR__ . '/participation.php';
 require_once __DIR__ . '/journal.php';
+require_once __DIR__ . '/gel.php';
 
 const STATUTS_ACTIVITE = [
     'brouillon' => 'Brouillon',
@@ -277,6 +278,8 @@ function rechercherMesActivites(PDO $pdo, int $moi, array $filtres): array
  */
 function creerActivite(PDO $pdo, array $a, array $participants, string $nomDeclarant): int
 {
+    // US-14 : pas de déclaration dans une période gelée (lève une PeriodeGeleeException).
+    verifierPeriodeModifiable($pdo, $a['date_activite'], (int) $a['personnel_id']);
     $pdo->beginTransaction();
     $requete = $pdo->prepare(
         'INSERT INTO activite (personnel_id, titre, description, date_activite, est_collective,
@@ -364,7 +367,11 @@ function soumettreActivites(PDO $pdo, array $ids, int $declarant): int
     if (!$ids) {
         return 0;
     }
-    $ids = array_map('intval', array_values($ids));
+    // US-14 : les brouillons dont la période est gelée ne sont pas soumis (le contrôleur le signale).
+    $ids = brouillonsNonGeles($pdo, $ids, $declarant);
+    if (!$ids) {
+        return 0;
+    }
     // On garde chaque activité telle qu'elle était, pour le journal.
     $avant = [];
     foreach ($ids as $id) {
