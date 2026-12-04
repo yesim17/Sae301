@@ -11,6 +11,12 @@ const SEUIL_INACTIVITE_JOURS = 30;   // sans nouvelle activité depuis ... jours
 const FENETRE_RAPPEL_JOURS = 7;      // rappel pour les échéances qui tombent dans les ... prochains jours
 const DELAI_ENTRE_RELANCES_JOURS = 7; // pas de seconde relance avant ... jours
 
+/** Date et heure d'il y a $jours jours, au format attendu par PostgreSQL (calculée en PHP). */
+function ilYa(int $jours): string
+{
+    return date('Y-m-d H:i:s', strtotime("-$jours days"));
+}
+
 /** Personnels actifs sans activité récente et sans relance récente. */
 function personnelsInactifsARelancer(PDO $pdo): array
 {
@@ -22,14 +28,17 @@ function personnelsInactifsARelancer(PDO $pdo): array
            AND NOT EXISTS (
                SELECT 1 FROM activite a
                WHERE a.personnel_id = p.id
-                 AND a.cree_le >= NOW() - make_interval(days => CAST(:seuil AS integer)))
+                 AND a.cree_le >= :depuis_activite)
            AND NOT EXISTS (
                SELECT 1 FROM relance r
                WHERE r.personnel_id = p.id
-                 AND r.envoyee_le >= NOW() - make_interval(days => CAST(:delai AS integer)))
+                 AND r.envoyee_le >= :depuis_relance)
          ORDER BY p.nom, p.prenom"
     );
-    $requete->execute(['seuil' => SEUIL_INACTIVITE_JOURS, 'delai' => DELAI_ENTRE_RELANCES_JOURS]);
+    $requete->execute([
+        'depuis_activite' => ilYa(SEUIL_INACTIVITE_JOURS),
+        'depuis_relance' => ilYa(DELAI_ENTRE_RELANCES_JOURS),
+    ]);
     return $requete->fetchAll();
 }
 
@@ -39,31 +48,38 @@ function personnelsInactifsARelancer(PDO $pdo): array
  */
 function rappelsEcheanceARelancer(PDO $pdo): array
 {
+    // Toutes les échéances proches pour chaque personne, de la plus proche à la plus lointaine.
     $requete = $pdo->prepare(
-        "SELECT * FROM (
-             SELECT DISTINCT ON (p.id)
-                    p.id, p.nom, p.nom_usage, p.prenom, p.identifiant_scientifique,
-                    c.id AS campagne_id, c.titre AS campagne_titre, c.date_fin
-             FROM campagne c
-             JOIN personnel p ON p.est_actif = TRUE
-             WHERE c.est_actif = TRUE
-               AND c.date_debut <= CURRENT_DATE
-               AND c.date_fin >= CURRENT_DATE
-               AND c.date_fin <= CURRENT_DATE + CAST(:fenetre AS integer)
-               AND NOT EXISTS (
-                   SELECT 1 FROM activite a
-                   WHERE a.personnel_id = p.id AND a.statut = 'soumise'
-                     AND a.date_activite BETWEEN c.date_debut AND c.date_fin)
-               AND NOT EXISTS (
-                   SELECT 1 FROM relance r
-                   WHERE r.personnel_id = p.id
-                     AND r.envoyee_le >= NOW() - make_interval(days => CAST(:delai AS integer)))
-             ORDER BY p.id, c.date_fin
-         ) t
-         ORDER BY t.date_fin, t.nom, t.prenom"
+        "SELECT p.id, p.nom, p.nom_usage, p.prenom, p.identifiant_scientifique,
+                c.id AS campagne_id, c.titre AS campagne_titre, c.date_fin
+         FROM campagne c
+         JOIN personnel p ON p.est_actif = TRUE
+         WHERE c.est_actif = TRUE
+           AND c.date_debut <= CURRENT_DATE
+           AND c.date_fin >= CURRENT_DATE
+           AND c.date_fin <= CURRENT_DATE + CAST(:fenetre AS integer)
+           AND NOT EXISTS (
+               SELECT 1 FROM activite a
+               WHERE a.personnel_id = p.id AND a.statut = 'soumise'
+                 AND a.date_activite BETWEEN c.date_debut AND c.date_fin)
+           AND NOT EXISTS (
+               SELECT 1 FROM relance r
+               WHERE r.personnel_id = p.id
+                 AND r.envoyee_le >= :depuis_relance)
+         ORDER BY c.date_fin, p.nom, p.prenom, p.id, c.id"
     );
-    $requete->execute(['fenetre' => FENETRE_RAPPEL_JOURS, 'delai' => DELAI_ENTRE_RELANCES_JOURS]);
-    return $requete->fetchAll();
+    $requete->execute(['fenetre' => FENETRE_RAPPEL_JOURS, 'depuis_relance' => ilYa(DELAI_ENTRE_RELANCES_JOURS)]);
+
+    // Une seule ligne par personne : comme les lignes sont triées par échéance,
+    // la première rencontrée pour une personne est son échéance la plus proche
+    // (si deux campagnes finissent le même jour, celle créée en premier).
+    $rappels = [];
+    foreach ($requete->fetchAll() as $ligne) {
+        if (!isset($rappels[$ligne['id']])) {
+            $rappels[$ligne['id']] = $ligne;
+        }
+    }
+    return array_values($rappels);
 }
 
 /**
@@ -81,13 +97,13 @@ function envoyerRelance(PDO $pdo, int $personnelId, string $type, ?int $campagne
               AND NOT EXISTS (
                   SELECT 1 FROM relance r
                   WHERE r.personnel_id = p.id
-                    AND r.envoyee_le >= NOW() - make_interval(days => CAST(:delai AS integer)))";
+                    AND r.envoyee_le >= :depuis_relance)";
     $params = [
         'campagne' => $campagneId,
         'type' => $type,
         'par' => $envoyePar,
         'id' => $personnelId,
-        'delai' => DELAI_ENTRE_RELANCES_JOURS,
+        'depuis_relance' => ilYa(DELAI_ENTRE_RELANCES_JOURS),
     ];
     if ($campagneId !== null) {
         $sql .= " AND EXISTS (

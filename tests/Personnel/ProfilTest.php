@@ -45,6 +45,11 @@ final class ProfilTest extends TestCase
             CREATE TABLE personnel_role (personnel_id INTEGER NOT NULL, role_id INTEGER NOT NULL);
             CREATE TABLE permission (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, libelle TEXT NOT NULL);
             CREATE TABLE role_permission (role_id INTEGER NOT NULL, permission_id INTEGER NOT NULL);
+            CREATE TABLE journal (
+                id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
+                action TEXT NOT NULL, objet TEXT NOT NULL, objet_id INTEGER,
+                valeur_precedente TEXT, valeur_nouvelle TEXT
+            );
             INSERT INTO role (id, code, libelle) VALUES (3, 'PERSONNEL', 'Personnel standard');
             INSERT INTO personnel (id, nom, prenom, statut, identifiant_scientifique)
                 VALUES (1, 'Dupont', 'Jean', 'Maître de conférences', 'JDUPONT2026');"

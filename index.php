@@ -13,6 +13,7 @@ require_once __DIR__ . '/model/droits.php';
 require_once __DIR__ . '/model/participation.php';
 require_once __DIR__ . '/model/personnel.php';
 require_once __DIR__ . '/model/journal.php';
+require_once __DIR__ . '/model/gel.php';
 
 // Même fuseau pour PHP et PostgreSQL : les dates de délégation sont saisies en heure française.
 date_default_timezone_set('Europe/Paris');
@@ -25,7 +26,7 @@ $page = '';
 
 try {
     // Tant que la personne connectée n'est pas chargée, les actions sont tracées comme automatiques.
-    definirAuteurJournal($pdo, null);
+    definirAuteurJournal(null);
     // Les entrées du journal plus anciennes que la durée de conservation sont supprimées.
     purgerJournal($pdo);
 
@@ -41,7 +42,7 @@ try {
         } else {
             $nbAlertes = compterAlertesNonLues($pdo, $moi['id']);
             // À partir d'ici, toute création, modification ou suppression est attribuée à cette personne.
-            definirAuteurJournal($pdo, (int) $moi['id']);
+            definirAuteurJournal((int) $moi['id']);
         }
     }
 
@@ -65,8 +66,14 @@ try {
 
     require_once __DIR__ . '/controller/' . $controleur . '.php';
     $action($pdo);
+} catch (PeriodeGeleeException $e) {
+    // US-14 : écriture refusée dans la période d'une campagne gelée (model/gel.php).
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    erreur(423, $e->getMessage());
 } catch (PDOException $e) {
-   echo "<h1>Erreur SQL Critique :</h1>";
+    echo "<h1>Erreur SQL Critique :</h1>";
     echo "<p>" . $e->getMessage() . "</p>";
     exit();
 }

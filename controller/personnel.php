@@ -1,9 +1,11 @@
 <?php
 // controller/personnel.php
-// Gestion administrative des profils : création, correction d'identité, statut, désactivation.
+// Gestion administrative des profils : création, correction d'identité, statut, quotité,
+// rattachements aux groupes (US-04), désactivation.
 
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
+require_once __DIR__ . '/../model/organisation.php';
 
 function pageListePersonnels(PDO $pdo): void
 {
@@ -58,7 +60,35 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
                 . ') : un identifiant scientifique distinctif est obligatoire.';
         }
     }
+
+    // Quotité de recherche (facultative) : un entier de 0 à 100, avec une date d'effet quand elle change.
+    $quotite = $v['quotite'] ?? '';
+    if ($quotite !== '') {
+        if (!ctype_digit($quotite) || (int) $quotite > 100) {
+            $erreurs['quotite'] = 'La quotité doit être un nombre entier entre 0 et 100.';
+        } else {
+            $enCours = $id > 0 ? quotiteEnCours($pdo, $id) : null;
+            $change = $enCours === null || (int) $enCours['quotite'] !== (int) $quotite;
+            $dateEffet = $v['date_effet_quotite'] ?? '';
+            if ($change && $dateEffet === '') {
+                $erreurs['date_effet_quotite'] = "La date d'effet est obligatoire quand la quotité change.";
+            } elseif ($change && !dateValide($dateEffet)) {
+                $erreurs['date_effet_quotite'] = "La date d'effet n'est pas une date valide.";
+            } elseif ($change && $enCours !== null && $dateEffet < $enCours['date_debut']) {
+                // Sinon la nouvelle période commencerait avant l'ancienne : l'historique serait incohérent.
+                $erreurs['date_effet_quotite'] = "La date d'effet ne peut pas être avant le "
+                    . dateFr($enCours['date_debut']) . ', début de la quotité en cours.';
+            }
+        }
+    }
     return $erreurs;
+}
+
+/** Valeurs du formulaire prêtes pour le modèle : la quotité devient un entier, ou null si elle est vide. */
+function donneesProfil(array $valeurs): array
+{
+    $valeurs['quotite'] = $valeurs['quotite'] === '' ? null : (int) $valeurs['quotite'];
+    return $valeurs;
 }
 
 function pageFormulairePersonnel(PDO $pdo): void
@@ -71,7 +101,7 @@ function pageFormulairePersonnel(PDO $pdo): void
             erreur(404, "Ce profil n'existe pas.");
         }
         // Ouvrir le profil d'une autre personne, c'est consulter une donnée individuelle : on la trace.
-        // (Un enregistrement est déjà tracé par la base, avec la valeur précédente.)
+        // (Un enregistrement est tracé à part, par le modèle, avec la valeur précédente.)
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $id !== (int) moi()['id']) {
             journaliserConsultation($pdo, (int) moi()['id'], 'personnel', $id);
         }
@@ -87,6 +117,8 @@ function pageFormulairePersonnel(PDO $pdo): void
     $gereRoles = estTitulaire('ADMIN_FONCTIONNEL');
     $rolesCoches = $profil !== null ? rolesDuPersonnel($pdo, $id) : [];
 
+    $quotiteEnCours = $profil !== null ? quotiteEnCours($pdo, $id) : null;
+
     $erreurs = [];
     $valeurs = [
         'nom' => $profil['nom'] ?? '',
@@ -95,6 +127,9 @@ function pageFormulairePersonnel(PDO $pdo): void
         'statut' => $profil['statut'] ?? '',
         'identifiant_scientifique' => $profil['identifiant_scientifique'] ?? '',
         'structure_id' => (int) ($profil['structure_id'] ?? 0),
+        // La date d'effet reste vide : elle n'est demandée que si la quotité change.
+        'quotite' => $quotiteEnCours !== null ? (string) $quotiteEnCours['quotite'] : '',
+        'date_effet_quotite' => '',
     ];
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -105,6 +140,8 @@ function pageFormulairePersonnel(PDO $pdo): void
             'statut' => post('statut'),
             'identifiant_scientifique' => post('identifiant_scientifique'),
             'structure_id' => idDepuis(post('structure_id')),
+            'quotite' => post('quotite'),
+            'date_effet_quotite' => post('date_effet_quotite'),
         ];
         $erreurs = validerProfil($pdo, $valeurs, $statuts, $structures, $id);
 
@@ -132,10 +169,10 @@ function pageFormulairePersonnel(PDO $pdo): void
             if ($profil === null) {
                 // Sans droit sur les rôles, un nouveau profil reçoit le rôle de base PERSONNEL.
                 $rolesInitiaux = $gereRoles ? $nouveauxRoles : idsRolePersonnel($roles);
-                creerPersonnel($pdo, $valeurs, $rolesInitiaux);
+                creerPersonnel($pdo, donneesProfil($valeurs), $rolesInitiaux);
                 flash('succes', 'Profil créé.');
             } else {
-                modifierPersonnel($pdo, $id, $valeurs, $gereRoles ? $nouveauxRoles : null);
+                modifierPersonnel($pdo, $id, donneesProfil($valeurs), $gereRoles ? $nouveauxRoles : null);
                 flash('succes', 'Profil mis à jour.');
             }
             rediriger('personnels');
@@ -154,6 +191,11 @@ function pageFormulairePersonnel(PDO $pdo): void
         // Historique affiché sous le formulaire : rien n'est jamais effacé, même après désactivation.
         'historiqueStatuts' => $profil !== null ? historiqueStatuts($pdo, $id) : [],
         'historiqueNomsUsage' => $profil !== null ? historiqueNomsUsage($pdo, $id) : [],
+        'historiqueQuotites' => $profil !== null ? historiqueQuotites($pdo, $id) : [],
+        'quotiteEnCours' => $quotiteEnCours,
+        // US-04 : rattachements aux groupes (en cours et terminés) et groupes proposés pour en ajouter un.
+        'rattachements' => $profil !== null ? rattachementsDuPersonnel($pdo, $id) : [],
+        'groupes' => groupesActifs($pdo),
     ]);
 }
 
@@ -187,4 +229,48 @@ function changerActivation(PDO $pdo): void
     flash('succes', 'Le profil de ' . nomComplet($profil) . ' a été '
         . ($activer ? 'réactivé.' : 'désactivé. Son historique est conservé.'));
     rediriger('personnels');
+}
+
+// ---------- Rattachements aux groupes (US-04) ----------
+
+/** Rattache le profil à un groupe à partir d'une date de début (formulaire de la fiche du profil). */
+function ajouterRattachementDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+    $entiteId = idDepuis(post('entite_id'));
+    $dateDebut = post('date_debut');
+
+    $erreurs = validerRattachement($pdo, $id, $entiteId, $dateDebut);
+    if ($erreurs) {
+        // On affiche toutes les erreurs ensemble en haut de la fiche.
+        flash('erreur', implode(' ', $erreurs));
+    } else {
+        ajouterRattachement($pdo, $id, $entiteId, $dateDebut);
+        flash('succes', nomComplet($profil) . ' est rattaché(e) au groupe à partir du ' . dateFr($dateDebut) . '.');
+    }
+    rediriger('personnel-form', ['id' => $id]);
+}
+
+/** Termine un rattachement en cours à une date de fin ; il reste visible dans l'historique. */
+function terminerRattachementDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+
+    $erreur = terminerRattachement($pdo, idDepuis(post('rattachement_id')), $id, post('date_fin'));
+    if ($erreur !== null) {
+        flash('erreur', $erreur);
+    } else {
+        flash('succes', 'Le rattachement est terminé au ' . dateFr(post('date_fin')) . ". Il reste dans l'historique du profil.");
+    }
+    rediriger('personnel-form', ['id' => $id]);
 }

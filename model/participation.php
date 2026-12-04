@@ -2,6 +2,9 @@
 // model/participation.php
 // Co-participants d'une activité collective et alertes associées.
 
+require_once __DIR__ . '/journal.php';
+require_once __DIR__ . '/gel.php';
+
 const STATUTS_PARTICIPATION = [
     'EN_ATTENTE' => 'En attente',
     'CONFIRME'   => 'Confirmé',
@@ -30,12 +33,16 @@ function ajouterParticipant(
     string $role,
     string $nomDeclarant
 ): void {
+    // US-14 : pas d'ajout dans une période gelée (lève une PeriodeGeleeException).
+    verifierParticipationModifiable($pdo, $activiteId, $personnelId);
     $requete = $pdo->prepare(
         'INSERT INTO activite_participant (activite_id, personnel_id, role)
          VALUES (:activite, :personnel, :role) RETURNING id'
     );
     $requete->execute(['activite' => $activiteId, 'personnel' => $personnelId, 'role' => $role]);
     $participationId = (int) $requete->fetchColumn();
+    $requete->closeCursor();
+    journaliserChangement($pdo, 'activite_participant', ['id' => $participationId], null);
 
     $requete = $pdo->prepare(
         "INSERT INTO notification (personnel_id, titre, message, type_notification, activite_participant_id)
@@ -56,14 +63,24 @@ function ajouterParticipant(
  */
 function retirerParticipant(PDO $pdo, int $participationId, int $declarantId): bool
 {
+    $avant = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
+    if ($avant === null) {
+        return false;
+    }
+    // US-14 : pas de retrait dans une période gelée (lève une PeriodeGeleeException).
+    verifierParticipationModifiable($pdo, (int) $avant['activite_id'], (int) $avant['personnel_id']);
+    // La sous-requête vérifie que l'activité appartient bien au déclarant.
     $requete = $pdo->prepare(
-        "DELETE FROM activite_participant ap
-         USING activite a
-         WHERE ap.id = :id AND a.id = ap.activite_id
-           AND a.personnel_id = :declarant AND ap.statut <> 'CONFIRME'"
+        "DELETE FROM activite_participant
+         WHERE id = :id AND statut <> 'CONFIRME'
+           AND activite_id IN (SELECT id FROM activite WHERE personnel_id = :declarant)"
     );
     $requete->execute(['id' => $participationId, 'declarant' => $declarantId]);
-    return $requete->rowCount() > 0;
+    if ($requete->rowCount() === 0) {
+        return false;
+    }
+    journaliserChangement($pdo, 'activite_participant', ['id' => $participationId], $avant);
+    return true;
 }
 
 /** Renvoie les participants de plusieurs activités : [idActivite => [participants]]. */
@@ -119,7 +136,13 @@ function alertesDe(PDO $pdo, int $personnelId): array
  */
 function repondreParticipation(PDO $pdo, int $participationId, int $personnelId, string $statut): bool
 {
+    // US-14 : pas de réponse dans une période gelée (vérifié avant d'ouvrir la transaction).
+    $participation = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
+    if ($participation !== null) {
+        verifierParticipationModifiable($pdo, (int) $participation['activite_id'], (int) $participation['personnel_id']);
+    }
     $pdo->beginTransaction();
+    $avant = ligneJournal($pdo, 'activite_participant', ['id' => $participationId]);
     $requete = $pdo->prepare(
         "UPDATE activite_participant
          SET statut = :statut, est_confirme = :confirme
@@ -134,6 +157,7 @@ function repondreParticipation(PDO $pdo, int $participationId, int $personnelId,
     $modifie = $requete->rowCount() > 0;
 
     if ($modifie) {
+        journaliserChangement($pdo, 'activite_participant', ['id' => $participationId], $avant);
         $requete = $pdo->prepare(
             'UPDATE notification SET est_lue = TRUE
              WHERE activite_participant_id = :id AND personnel_id = :personnel'
