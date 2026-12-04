@@ -13,7 +13,6 @@ require_once __DIR__ . '/model/droits.php';
 require_once __DIR__ . '/model/participation.php';
 require_once __DIR__ . '/model/personnel.php';
 require_once __DIR__ . '/model/journal.php';
-require_once __DIR__ . '/model/gel.php';
 
 // Même fuseau pour PHP et PostgreSQL : les dates de délégation sont saisies en heure française.
 date_default_timezone_set('Europe/Paris');
@@ -67,14 +66,7 @@ try {
     require_once __DIR__ . '/controller/' . $controleur . '.php';
     $action($pdo);
 } catch (PDOException $e) {
-    // US-14 : écriture refusée par un déclencheur de gel (période d'une campagne clôturée).
-    if ($e->getCode() === 'GEL01') {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        erreur(423, messageGelDepuisException($e));
-    }
-    echo "<h1>Erreur SQL Critique :</h1>";
+   echo "<h1>Erreur SQL Critique :</h1>";
     echo "<p>" . $e->getMessage() . "</p>";
     exit();
 }
