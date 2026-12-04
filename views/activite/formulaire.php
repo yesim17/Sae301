@@ -19,6 +19,46 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
       data-onglet="<?= $ouvrirCoParticipants ? 'co' : 'infos' ?>">
     <?= champCsrf() ?>
 
+    <?php if ($doublons): ?>
+        <?php // US-08 : alerte de doublon probable (règle de détection : voir model/doublon.php).
+              // La personne choisit avec un bouton radio, puis valide : il n'y a qu'un seul bouton d'envoi par choix,
+              // pour qu'un appui sur Entrée ne fusionne jamais par erreur. ?>
+        <div class="message message-attention" role="alert" id="alerte-doublon">
+            <p><strong>Cette activité a peut-être déjà été déclarée par un collègue.</strong></p>
+            <p>Activités collectives du même type, à moins de <?= (int) ECART_JOURS_DOUBLON ?> jours de votre date, avec un titre proche :</p>
+            <fieldset class="choix-doublon">
+                <legend>Que voulez-vous faire ?</legend>
+                <?php foreach ($doublons as $doublon): ?>
+                    <?php if ($doublon['participation_id'] !== null): ?>
+                        <p>« <?= e($doublon['titre']) ?> » du <?= e(dateFr($doublon['date_activite'])) ?>, déclarée par <?= e(nomComplet($doublon)) ?> :
+                            <em>vous y participez déjà.</em></p>
+                    <?php else: ?>
+                        <label>
+                            <input type="radio" name="choix_doublon" value="<?= (int) $doublon['id'] ?>">
+                            Rejoindre « <?= e($doublon['titre']) ?> » du <?= e(dateFr($doublon['date_activite'])) ?>, déclarée par <?= e(nomComplet($doublon)) ?>
+                        </label>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+                <label>
+                    <input type="radio" name="choix_doublon" value="creer">
+                    Ce n'est pas la même activité : créer ma déclaration
+                </label>
+            </fieldset>
+            <div class="champ">
+                <label for="role_fusion">Votre rôle si vous rejoignez une activité</label>
+                <select id="role_fusion" name="role_fusion">
+                    <?php foreach (ROLES_PARTICIPATION as $role): ?>
+                        <option value="<?= e($role) ?>"<?= $roleFusion === $role ? ' selected' : '' ?>><?= e($role) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <p class="aide">En rejoignant une activité, vous devenez co-participant(e) et votre déclaration n'est pas enregistrée en double.
+                Vos co-participants ne sont pas ajoutés à cette activité (son déclarant gère sa liste) : ils seront remis sur votre déclaration
+                si vous annulez la fusion depuis la page de l'activité.</p>
+            <button type="submit" class="bouton">Valider mon choix</button>
+        </div>
+    <?php endif; ?>
+
     <fieldset class="choix-nature">
         <legend>Nature de l'activité</legend>
         <label><input type="radio" name="mode" value="individuelle"<?= $valeurs['mode'] === 'individuelle' ? ' checked' : '' ?>> Individuelle</label>

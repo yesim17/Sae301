@@ -221,6 +221,9 @@ tbody th { font-weight: 400; }
 .message ul { margin: 0; padding-left: 1.25rem; }
 .message-succes { background: var(--succes-fond); color: var(--succes); }
 .message-erreur { background: var(--danger-fond); color: var(--danger); }
+.message-attention { background: var(--attente-fond); color: var(--attente); }
+.choix-doublon { border: 0; margin: .5rem 0; padding: 0; }
+.choix-doublon label { display: block; margin: .35rem 0; }
 
 /* Fiche de détail */
 .fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem 1rem; margin: 0 0 1rem; }
@@ -248,3 +251,5 @@ tbody th { font-weight: 400; }
 /* US-04 : arbre de l'organisation du laboratoire (laboratoire > départements > groupes). */
 .arbre { list-style: none; margin: .25rem 0; padding-left: 1.25rem; border-left: 2px solid #d0d7de; }
 .arbre > li { margin: .35rem 0; }
+/* US-04 : responsable en cours affiché à côté du nom de l'entité. */
+.pastille-responsable { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border-radius: 1em; background: var(--succes-fond); color: var(--succes); font-size: .875rem; }

@@ -131,6 +131,8 @@ final class CatalogueActivitesTest extends TestCase
         $types = $this->types;
         $structures = [];
         $collegues = [];
+        $doublons = [];
+        $roleFusion = 'Contributeur';
         ob_start();
         require __DIR__ . '/../../views/activite/formulaire.php';
         $html = (string) ob_get_clean();
