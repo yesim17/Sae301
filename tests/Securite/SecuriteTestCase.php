@@ -1,6 +1,6 @@
 <?php
 // tests/Securite/SecuriteTestCase.php
-// Socle commun aux tests de la US-01 (mots de passe hachés, matrice de droits, délégations) :
+// Socle commun aux tests de la US-01 (mots de passe hachés, matrice de droits, délégations, journal) :
 // base SQLite en mémoire avec le schéma des droits. Ce fichier ne contient pas de test.
 
 declare(strict_types=1);
@@ -17,6 +17,7 @@ abstract class SecuriteTestCase extends TestCase
     {
         $_SESSION = [];
         $GLOBALS['moi'] = null;
+        unset($GLOBALS['auteur_journal']);
     }
 
     protected function tearDown(): void
@@ -54,6 +55,11 @@ abstract class SecuriteTestCase extends TestCase
                 id INTEGER PRIMARY KEY, donneur_ordre_id INTEGER NOT NULL, delegataire_id INTEGER NOT NULL,
                 role_id INTEGER NOT NULL, date_debut TEXT NOT NULL, date_fin TEXT NOT NULL,
                 est_actif INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE journal (
+                id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
+                action TEXT NOT NULL, objet TEXT NOT NULL, objet_id INTEGER,
+                valeur_precedente TEXT, valeur_nouvelle TEXT
             );"
         );
 

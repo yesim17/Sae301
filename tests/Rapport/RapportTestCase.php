@@ -98,6 +98,11 @@ abstract class RapportTestCase extends TestCase
                 date_debut TEXT NOT NULL,
                 date_fin TEXT,
                 cree_le TEXT
+            );
+            CREATE TABLE journal (
+                id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
+                action TEXT NOT NULL, objet TEXT NOT NULL, objet_id INTEGER,
+                valeur_precedente TEXT, valeur_nouvelle TEXT
             );"
         );
 
