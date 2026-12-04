@@ -91,3 +91,24 @@
         <?php endif; ?>
     </section>
 <?php endif; ?>
+
+<?php if (!empty($fusion)): ?>
+    <?php // US-08 : j'ai fusionné ma déclaration avec cette activité ; je peux annuler, sauf si une période est gelée. ?>
+    <section class="carte" aria-labelledby="titre-fusion">
+        <h2 id="titre-fusion">Votre déclaration fusionnée</h2>
+        <p>Le <?= e(dateHeureFr($fusion['fusionne_le'])) ?>, vous avez fusionné votre déclaration
+            « <?= e($fusion['titre']) ?> » du <?= e(dateFr($fusion['date_activite'])) ?> avec cette activité :
+            vous en êtes co-participant(e) avec le rôle « <?= e($fusion['role']) ?> ».</p>
+        <?php if (!empty($messageGelFusion)): ?>
+            <p class="message message-erreur" role="status">Annulation impossible : <?= e($messageGelFusion) ?></p>
+        <?php else: ?>
+            <p class="aide">Si ce n'était pas la même activité, annulez la fusion : vous ne serez plus co-participant(e) ici,
+                et votre déclaration redeviendra une activité séparée (en brouillon), avec vos co-participants.</p>
+            <form method="post" action="<?= e(lien('fusion-annuler')) ?>">
+                <?= champCsrf() ?>
+                <input type="hidden" name="fusion_id" value="<?= (int) $fusion['id'] ?>">
+                <button type="submit" class="bouton bouton-secondaire">Annuler la fusion</button>
+            </form>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>

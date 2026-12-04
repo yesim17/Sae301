@@ -281,6 +281,20 @@ function creerActivite(PDO $pdo, array $a, array $participants, string $nomDecla
     // US-14 : pas de déclaration dans une période gelée (lève une PeriodeGeleeException).
     verifierPeriodeModifiable($pdo, $a['date_activite'], (int) $a['personnel_id']);
     $pdo->beginTransaction();
+    $id = insererActivite($pdo, $a);
+    foreach ($participants as $participant) {
+        ajouterParticipant($pdo, $id, $a['titre'], $participant['personnel_id'], $participant['role'], $nomDeclarant);
+    }
+    $pdo->commit();
+    return $id;
+}
+
+/**
+ * Insère la ligne de l'activité et l'inscrit au journal, sans ouvrir de transaction :
+ * c'est à la fonction qui l'appelle de le faire (creerActivite, ou annulerFusion pour l'US-08).
+ */
+function insererActivite(PDO $pdo, array $a): int
+{
     $requete = $pdo->prepare(
         'INSERT INTO activite (personnel_id, titre, description, date_activite, est_collective,
                                type_activite_id, structure_id)
@@ -299,11 +313,6 @@ function creerActivite(PDO $pdo, array $a, array $participants, string $nomDecla
     $id = (int) $requete->fetchColumn();
     $requete->closeCursor();
     journaliserChangement($pdo, 'activite', ['id' => $id], null);
-
-    foreach ($participants as $participant) {
-        ajouterParticipant($pdo, $id, $a['titre'], $participant['personnel_id'], $participant['role'], $nomDeclarant);
-    }
-    $pdo->commit();
     return $id;
 }
 

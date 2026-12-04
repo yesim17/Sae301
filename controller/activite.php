@@ -1,10 +1,11 @@
 <?php
 // controller/activite.php
-// Dossier personnel (recherche, filtres, tri), déclaration d'activité et bilan d'équipe.
+// Dossier personnel (recherche, filtres, tri), déclaration d'activité, doublons (US-08) et bilan d'équipe.
 
 require_once __DIR__ . '/../model/activite.php';
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
+require_once __DIR__ . '/../model/doublon.php';
 
 const CLES_FILTRES = ['q', 'du', 'au', 'nature', 'type', 'statut', 'tri', 'sens'];
 
@@ -243,6 +244,9 @@ function pageDeclarer(PDO $pdo): void
     $structures = structures($pdo);
     $collegues = personnelsActifs($pdo, $utilisateur['id']);
     $erreurs = [];
+    // US-08 : activités collectives qui ressemblent à la déclaration (affichées dans une alerte).
+    $doublons = [];
+    $roleFusion = 'Contributeur';
     $valeurs = [
         'mode' => 'individuelle',
         'type_activite_id' => 0,
@@ -266,7 +270,24 @@ function pageDeclarer(PDO $pdo): void
             }
         }
 
-        if (!$erreurs) {
+        // US-08 : avant de créer une activité collective, on cherche si un collègue l'a déjà déclarée.
+        if (!$erreurs && $valeurs['mode'] === 'collective') {
+            $doublons = activitesCollectivesSimilaires(
+                $pdo, $valeurs['titre'], $valeurs['type_activite_id'], $valeurs['date_activite'], (int) $utilisateur['id']
+            );
+            // Choix fait dans l'alerte : « creer » (ce n'est pas la même activité) ou l'identifiant de l'activité à rejoindre.
+            $choix = post('choix_doublon');
+            $roleFusion = post('role_fusion');
+            if ($choix === 'creer') {
+                // La personne a vu l'alerte et crée quand même sa déclaration : on ne bloque pas.
+                $doublons = [];
+            } elseif (idDepuis($choix) !== 0) {
+                // Elle a choisi de fusionner avec l'une des activités proposées.
+                $erreurs = fusionnerDepuisLeFormulaire($pdo, $valeurs, $types, $doublons, idDepuis($choix), $roleFusion);
+            }
+        }
+
+        if (!$erreurs && !$doublons) {
             $estCollective = $valeurs['mode'] === 'collective';
             $type = typeChoisi($types, $valeurs['type_activite_id']);
             $id = creerActivite($pdo, [
@@ -296,7 +317,63 @@ function pageDeclarer(PDO $pdo): void
         'types' => $types,
         'structures' => $structures,
         'collegues' => $collegues,
+        'doublons' => $doublons,
+        'roleFusion' => in_array($roleFusion, ROLES_PARTICIPATION, true) ? $roleFusion : 'Contributeur',
     ]);
+}
+
+/**
+ * US-08 : fusionne la déclaration du formulaire avec l'activité choisie parmi les doublons proposés.
+ * En cas de succès, redirige vers l'activité existante. Sinon, renvoie les erreurs à afficher.
+ */
+function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, array $doublons, int $activiteId, string $role): array
+{
+    $utilisateur = moi();
+    $cible = doublonChoisi($doublons, $activiteId);
+    if ($cible === null) {
+        return ['fusion' => "Cette activité ne fait pas partie des doublons proposés : la fusion n'a pas été faite."];
+    }
+    if ($cible['participation_id'] !== null) {
+        return ['fusion' => 'Vous participez déjà à cette activité : inutile de la déclarer une deuxième fois.'];
+    }
+    if (!in_array($role, ROLES_PARTICIPATION, true)) {
+        return ['fusion' => 'Choisissez votre rôle dans cette activité.'];
+    }
+
+    $type = typeChoisi($types, $valeurs['type_activite_id']);
+    $declaration = [
+        'titre' => $valeurs['titre'],
+        'description' => composerDescription(CHAMPS_PAR_TYPE[$type['code']] ?? [], $valeurs['specifiques'], $valeurs['description']),
+        'date_activite' => $valeurs['date_activite'],
+        'type_activite_id' => $valeurs['type_activite_id'],
+        'structure_id' => $valeurs['structure_id'] !== 0 ? $valeurs['structure_id'] : null,
+    ];
+    try {
+        fusionnerDeclaration($pdo, $activiteId, (int) $utilisateur['id'], $declaration, $valeurs['participants'], $role, nomComplet($utilisateur));
+    } catch (PeriodeGeleeException $e) {
+        return ['fusion' => $e->getMessage()];
+    }
+
+    flash('succes', 'Votre déclaration a été fusionnée avec cette activité : vous en êtes maintenant co-participant(e), '
+        . "sans doublon. Vous pouvez annuler la fusion plus bas sur cette page.");
+    rediriger('activite', ['id' => $activiteId]);
+    return [];
+}
+
+/** US-08 : annule une fusion ; la déclaration redevient une activité séparée. */
+function annulerFusionDeclaration(PDO $pdo): void
+{
+    exigerPost();
+    $utilisateur = moi();
+    // Une période gelée lève une PeriodeGeleeException : index.php affiche alors le message du gel.
+    $nouvelle = annulerFusion($pdo, idDepuis(post('fusion_id')), (int) $utilisateur['id'], nomComplet($utilisateur));
+    if ($nouvelle === 0) {
+        flash('erreur', "Cette fusion n'existe pas, ne vous concerne pas ou a déjà été annulée.");
+        rediriger('activites');
+    }
+    flash('succes', 'La fusion est annulée : votre déclaration est de nouveau une activité séparée (en brouillon), '
+        . 'avec les co-participants que vous aviez indiqués.');
+    rediriger('activite', ['id' => $nouvelle]);
 }
 
 // ---------- Détail d'une activité et co-participants ----------
@@ -322,6 +399,8 @@ function pageDetail(PDO $pdo): void
     if (!$estDeclarant) {
         journaliserConsultation($pdo, (int) $utilisateur['id'], 'activite', $id);
     }
+    $fusion = fusionEnCours($pdo, $id, (int) $utilisateur['id']);
+    $gelFusion = $fusion !== null ? gelEmpechantAnnulation($pdo, $fusion) : null;
     afficher('activite/detail', [
         'activite' => $activite,
         'participants' => participantsDesActivites($pdo, [$id])[$id] ?? [],
@@ -329,6 +408,9 @@ function pageDetail(PDO $pdo): void
         'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE') && $campagneGelee === null,
         'messageGel' => $campagneGelee !== null ? messagePeriodeGelee($campagneGelee) : null,
         'collegues' => personnelsActifs($pdo, $utilisateur['id']),
+        // US-08 : si j'ai fusionné ma déclaration avec cette activité, je peux annuler (sauf période gelée).
+        'fusion' => $fusion,
+        'messageGelFusion' => $gelFusion !== null ? messagePeriodeGelee($gelFusion) : null,
     ]);
 }
 

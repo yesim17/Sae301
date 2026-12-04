@@ -22,6 +22,8 @@ return [
     'activite'             => ['activite', 'pageDetail', 'connecte'],
     'participant-ajouter'  => ['activite', 'ajouterCoParticipant', 'ACTIVITE_CREATE'],
     'participant-retirer'  => ['activite', 'retirerCoParticipant', 'ACTIVITE_CREATE'],
+    // US-08 : annuler la fusion d'une déclaration avec une activité collective existante.
+    'fusion-annuler'       => ['activite', 'annulerFusionDeclaration', 'ACTIVITE_CREATE'],
     'bilan'                => ['activite', 'pageBilanEquipe', 'connecte'],
 
     'alertes'              => ['alerte', 'pageAlertes', 'connecte'],
@@ -34,6 +36,9 @@ return [
     'organisation'         => ['organisation', 'pageOrganisation', 'PROFIL_DISABLE'],
     'rattachement-ajouter' => ['personnel', 'ajouterRattachementDuProfil', 'PROFIL_DISABLE'],
     'rattachement-terminer'=> ['personnel', 'terminerRattachementDuProfil', 'PROFIL_DISABLE'],
+    // US-04 : responsabilités (fonctions de gestion) sur une entité, avec fin de mandat.
+    'responsabilite-ajouter' => ['personnel', 'ajouterResponsabiliteDuProfil', 'PROFIL_DISABLE'],
+    'responsabilite-terminer'=> ['personnel', 'terminerResponsabiliteDuProfil', 'PROFIL_DISABLE'],
 
     'delegations'          => ['droits', 'pageDelegations', 'connecte'],
     'delegation-revoquer'  => ['droits', 'annulerDelegation', 'connecte'],
