@@ -64,7 +64,8 @@ WHERE r.code = 'RESPONSABLE_RH' AND p.code IN ('PROFIL_DISABLE', 'ACTIVITE_VALID
 INSERT INTO personnel (nom, prenom, statut, identifiant_scientifique, structure_id)
 SELECT 'Sehil', 'Yesim', 'Etudiant/Dev', 'YSEHIL2026', id
 FROM structure 
-WHERE code = 'IUT';
+WHERE code = 'IUT'; 
+--commentaire commit
 
 -- 5. T'attribuer le rôle d'Admin Fonctionnel
 INSERT INTO personnel_role (personnel_id, role_id)
