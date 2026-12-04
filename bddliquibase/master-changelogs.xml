@@ -19,5 +19,6 @@
     <include file="changelogs/10-quotite-recherche.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/11-gel-campagne.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/12-organisation-laboratoire.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/13-responsabilites.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
