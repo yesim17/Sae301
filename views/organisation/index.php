@@ -1,24 +1,6 @@
 <?php
-// US-04 : organisation du laboratoire, affichée en arbre (laboratoire > départements > groupes).
-$erreurChamp = function (string $nom) use ($erreurs): string {
-    return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
-};
-// Affiche un niveau de l'arbre, puis ses enfants en dessous (fonction qui s'appelle elle-même).
-$afficherNiveau = function (array $entites) use (&$afficherNiveau): void {
-    if (!$entites) {
-        return;
-    }
-    echo '<ul class="arbre">';
-    foreach ($entites as $entite) {
-        echo '<li><strong>' . e(TYPES_ENTITE[$entite['type_entite']]) . '</strong> : ' . e($entite['nom']);
-        if (!$entite['est_actif']) {
-            echo ' <em>(inactif)</em>';
-        }
-        $afficherNiveau($entite['enfants']);
-        echo '</li>';
-    }
-    echo '</ul>';
-};
+// US-04 : organisation du laboratoire, affichée en arbre (laboratoire > départements > groupes),
+// avec les responsables en cours de chaque entité. Chaque ligne de l'arbre est affichée par la petite vue entite.php.
 ?>
 <div class="titre-page">
     <h1>Organisation du laboratoire</h1>
@@ -29,9 +11,30 @@ $afficherNiveau = function (array $entites) use (&$afficherNiveau): void {
     <?php if (!$arbre): ?>
         <p class="aide">L'organisation n'est pas encore créée : commencez par le laboratoire.</p>
     <?php else: ?>
-        <?php $afficherNiveau($arbre); ?>
+        <?php // Trois niveaux : le laboratoire, ses départements, puis les groupes de chaque département. ?>
+        <ul class="arbre">
+            <?php foreach ($arbre as $laboratoire): ?>
+                <li><?php $entite = $laboratoire; require __DIR__ . '/entite.php'; ?>
+                    <?php if ($laboratoire['enfants']): ?>
+                        <ul class="arbre">
+                            <?php foreach ($laboratoire['enfants'] as $departement): ?>
+                                <li><?php $entite = $departement; require __DIR__ . '/entite.php'; ?>
+                                    <?php if ($departement['enfants']): ?>
+                                        <ul class="arbre">
+                                            <?php foreach ($departement['enfants'] as $groupe): ?>
+                                                <li><?php $entite = $groupe; require __DIR__ . '/entite.php'; ?></li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     <?php endif; ?>
-    <p class="aide">Les personnels sont rattachés aux groupes depuis leur fiche (page « Profils »).</p>
+    <p class="aide">Les personnels sont rattachés aux groupes, et reçoivent leurs responsabilités, depuis leur fiche (page « Profils »).</p>
 </section>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
@@ -42,7 +45,7 @@ $afficherNiveau = function (array $entites) use (&$afficherNiveau): void {
     <div class="champ">
         <label for="nom">Nom <span class="requis">*</span></label>
         <input type="text" id="nom" name="nom" maxlength="150" value="<?= e($valeurs['nom']) ?>">
-        <?= $erreurChamp('nom') ?>
+        <?php if (isset($erreurs['nom'])): ?><p class="erreur-champ"><?= e($erreurs['nom']) ?></p><?php endif; ?>
     </div>
     <div class="champ">
         <label for="type_entite">Type <span class="requis">*</span></label>
@@ -51,7 +54,7 @@ $afficherNiveau = function (array $entites) use (&$afficherNiveau): void {
                 <option value="<?= e($code) ?>"<?= $valeurs['type_entite'] === $code ? ' selected' : '' ?>><?= e($libelle) ?></option>
             <?php endforeach; ?>
         </select>
-        <?= $erreurChamp('type_entite') ?>
+        <?php if (isset($erreurs['type_entite'])): ?><p class="erreur-champ"><?= e($erreurs['type_entite']) ?></p><?php endif; ?>
     </div>
     <div class="champ">
         <label for="parent_id">Rattachée à</label>
@@ -64,7 +67,7 @@ $afficherNiveau = function (array $entites) use (&$afficherNiveau): void {
             <?php endforeach; ?>
         </select>
         <p class="aide">Un département se place sous le laboratoire, un groupe sous un département.</p>
-        <?= $erreurChamp('parent_id') ?>
+        <?php if (isset($erreurs['parent_id'])): ?><p class="erreur-champ"><?= e($erreurs['parent_id']) ?></p><?php endif; ?>
     </div>
     <div class="actions-formulaire">
         <button type="submit" class="bouton">Ajouter</button>
