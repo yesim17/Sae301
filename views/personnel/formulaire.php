@@ -160,7 +160,78 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <?php endif; ?>
     </section>
 
-    <?php // Historique du profil : un changement de statut, de nom d'usage, de quotité ou de rattachement ne fait jamais disparaître l'ancienne valeur. ?>
+    <?php // US-04 : responsabilités (fonctions de gestion). Tant qu'un mandat est en cours, le personnel a le rôle
+          // Responsable sur l'entité et tout ce qui est en dessous. Un mandat terminé reste dans l'historique plus bas. ?>
+    <?php $mandatsEnCours = responsabilitesEnCours($responsabilites); ?>
+    <section class="carte" aria-labelledby="titre-responsabilites">
+        <h2 id="titre-responsabilites">Responsabilités</h2>
+        <?php if (!$mandatsEnCours): ?>
+            <p class="aide">Aucune responsabilité en cours.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Fonction</th><th scope="col">Entité</th><th scope="col">Depuis le</th><th scope="col">Fin de mandat</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($mandatsEnCours as $mandat): ?>
+                            <tr>
+                                <td><?= e(FONCTIONS_GESTION[$mandat['fonction']] ?? $mandat['fonction']) ?></td>
+                                <td><?= e(TYPES_ENTITE[$mandat['type_entite']] . ' : ' . $mandat['entite']) ?></td>
+                                <td><?= e(dateFr($mandat['date_debut'])) ?></td>
+                                <td>
+                                    <form method="post" action="<?= e(lien('responsabilite-terminer')) ?>">
+                                        <?= champCsrf() ?>
+                                        <input type="hidden" name="personnel_id" value="<?= (int) $profil['id'] ?>">
+                                        <input type="hidden" name="responsabilite_id" value="<?= (int) $mandat['id'] ?>">
+                                        <label for="fin-mandat-<?= (int) $mandat['id'] ?>">Date de fin</label>
+                                        <input type="date" id="fin-mandat-<?= (int) $mandat['id'] ?>" name="date_fin" required>
+                                        <button type="submit" class="bouton bouton-secondaire">Terminer le mandat</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Confier une responsabilité</h3>
+        <?php if (!$entitesResponsabilite): ?>
+            <p class="aide">L'organisation n'est pas encore créée : commencez par la page « Organisation ».</p>
+        <?php else: ?>
+            <form method="post" action="<?= e(lien('responsabilite-ajouter')) ?>">
+                <?= champCsrf() ?>
+                <input type="hidden" name="personnel_id" value="<?= (int) $profil['id'] ?>">
+                <div class="champ">
+                    <label for="fonction">Fonction <span class="requis">*</span></label>
+                    <select id="fonction" name="fonction" required>
+                        <option value="">Choisir une fonction</option>
+                        <?php foreach (FONCTIONS_GESTION as $code => $libelle): ?>
+                            <option value="<?= e($code) ?>"><?= e($libelle) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="champ">
+                    <label for="entite_responsabilite">Entité <span class="requis">*</span></label>
+                    <select id="entite_responsabilite" name="entite_id" required>
+                        <option value="">Choisir une entité</option>
+                        <?php foreach ($entitesResponsabilite as $entite): ?>
+                            <option value="<?= (int) $entite['id'] ?>"><?= e($entite['libelle']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="champ">
+                    <label for="date_debut_mandat">Début du mandat <span class="requis">*</span></label>
+                    <input type="date" id="date_debut_mandat" name="date_debut" required>
+                </div>
+                <p class="aide">Le personnel obtient le rôle Responsable sur cette entité et tout ce qui est en dessous, jusqu'à la fin de son mandat.</p>
+                <button type="submit" class="bouton">Confier la responsabilité</button>
+            </form>
+        <?php endif; ?>
+    </section>
+
+    <?php // Historique du profil : un changement de statut, de nom d'usage, de quotité, de rattachement ou de responsabilité ne fait jamais disparaître l'ancienne valeur. ?>
     <section class="carte">
         <h2>Historique du profil</h2>
         <?php if (!$profil['est_actif']): ?>
@@ -233,6 +304,29 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
                                 <td><?= e($rattachement['departement'] ?? '—') ?></td>
                                 <td><?= e(dateFr($rattachement['date_debut'])) ?></td>
                                 <td><?= $rattachement['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($rattachement['date_fin'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h3>Responsabilités</h3>
+        <?php if (!$responsabilites): ?>
+            <p class="aide">Aucune responsabilité enregistrée.</p>
+        <?php else: ?>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Fonction</th><th scope="col">Entité</th><th scope="col">Du</th><th scope="col">Au</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($responsabilites as $mandat): ?>
+                            <tr>
+                                <td><?= e(FONCTIONS_GESTION[$mandat['fonction']] ?? $mandat['fonction']) ?></td>
+                                <td><?= e(TYPES_ENTITE[$mandat['type_entite']] . ' : ' . $mandat['entite']) ?></td>
+                                <td><?= e(dateFr($mandat['date_debut'])) ?></td>
+                                <td><?= $mandat['date_fin'] === null ? '<em>en cours</em>' : e(dateFr($mandat['date_fin'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
