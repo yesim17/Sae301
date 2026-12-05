@@ -85,7 +85,8 @@ function messageRefus(PDO $pdo, string $droit): string
 
 /**
  * Charge un personnel actif avec ses droits effectifs : ceux de ses rôles,
- * plus ceux des délégations en cours. Renvoie null si le profil est absent ou désactivé.
+ * plus ceux des délégations en cours, plus le rôle Responsable s'il a une responsabilité en cours (US-04).
+ * Renvoie null si le profil est absent ou désactivé.
  *
  * Une délégation ne compte que si le donneur est actif et détient encore le rôle.
  * La règle du contenu scientifique est appliquée en dernier : aucune source de droits n'y échappe.
@@ -114,12 +115,21 @@ function chargerUtilisateur(PDO $pdo, int $id): ?array
              JOIN personnel_role pr ON pr.personnel_id = d.donneur_ordre_id AND pr.role_id = d.role_id
              WHERE d.delegataire_id = :id2 AND d.est_actif
                AND NOW() >= d.date_debut AND NOW() < d.date_fin
+             UNION ALL
+             SELECT ro.id, TRUE
+             FROM responsabilite resp
+             JOIN role ro ON ro.code = 'RESPONSABLE'
+             WHERE resp.personnel_id = :id3
+               AND resp.date_debut <= :jour1 AND (resp.date_fin IS NULL OR resp.date_fin >= :jour2)
          ) re
          JOIN role r ON r.id = re.role_id
          LEFT JOIN role_permission rp ON rp.role_id = re.role_id
          LEFT JOIN permission p ON p.id = rp.permission_id"
     );
-    $requete->execute(['id1' => $id, 'id2' => $id]);
+    // Troisième source de droits (US-04) : une responsabilité en cours donne le rôle Responsable.
+    // Il disparaît tout seul le lendemain de la fin du mandat : rien à effacer.
+    $jour = date('Y-m-d');
+    $requete->execute(['id1' => $id, 'id2' => $id, 'id3' => $id, 'jour1' => $jour, 'jour2' => $jour]);
 
     $personnel['roles_titulaires'] = [];
     $personnel['permissions'] = [];
