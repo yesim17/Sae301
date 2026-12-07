@@ -271,6 +271,8 @@ final class QuotiteTest extends TestCase
         $historiqueQuotites = historiqueQuotites($pdo, $id);
         $rattachements = [];
         $groupes = [];
+        $responsabilites = [];
+        $entitesResponsabilite = [];
 
         ob_start();
         require __DIR__ . '/../../views/personnel/formulaire.php';

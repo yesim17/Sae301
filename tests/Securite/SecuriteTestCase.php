@@ -60,6 +60,11 @@ abstract class SecuriteTestCase extends TestCase
                 id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
                 action TEXT NOT NULL, objet TEXT NOT NULL, objet_id INTEGER,
                 valeur_precedente TEXT, valeur_nouvelle TEXT
+            );
+            -- US-04 : une responsabilité en cours donne le rôle Responsable (lu par chargerUtilisateur).
+            CREATE TABLE responsabilite (
+                id INTEGER PRIMARY KEY, personnel_id INTEGER NOT NULL, entite_id INTEGER NOT NULL,
+                fonction TEXT NOT NULL, date_debut TEXT NOT NULL, date_fin TEXT
             );"
         );
 
