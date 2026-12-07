@@ -1,7 +1,7 @@
 <?php
 // controller/personnel.php
 // Gestion administrative des profils : création, correction d'identité, statut, quotité,
-// rattachements aux groupes (US-04), désactivation.
+// rattachements aux groupes et responsabilités sur une entité (US-04), désactivation.
 
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
@@ -108,7 +108,7 @@ function pageFormulairePersonnel(PDO $pdo): void
     }
 
     $structures = structures($pdo);
-    $roles = roles($pdo);
+    $roles = rolesACocher(roles($pdo));
     $statuts = statutsProposes($profil);
     $idsRoles = array_map('intval', array_column($roles, 'id'));
 
@@ -196,7 +196,25 @@ function pageFormulairePersonnel(PDO $pdo): void
         // US-04 : rattachements aux groupes (en cours et terminés) et groupes proposés pour en ajouter un.
         'rattachements' => $profil !== null ? rattachementsDuPersonnel($pdo, $id) : [],
         'groupes' => groupesActifs($pdo),
+        // US-04 : responsabilités sur une entité (en cours et terminées) et entités proposées.
+        'responsabilites' => $profil !== null ? responsabilitesDuPersonnel($pdo, $id) : [],
+        'entitesResponsabilite' => entitesPourResponsabilite(arbreOrganisation($pdo)),
     ]);
+}
+
+/**
+ * Rôles proposés en cases à cocher sur un profil. Le rôle Responsable n'y est pas :
+ * il vient d'une responsabilité en cours (US-04), pas d'une case cochée à la main.
+ */
+function rolesACocher(array $roles): array
+{
+    $aCocher = [];
+    foreach ($roles as $role) {
+        if ($role['code'] !== 'RESPONSABLE') {
+            $aCocher[] = $role;
+        }
+    }
+    return $aCocher;
 }
 
 function idsRolePersonnel(array $roles): array
@@ -271,6 +289,52 @@ function terminerRattachementDuProfil(PDO $pdo): void
         flash('erreur', $erreur);
     } else {
         flash('succes', 'Le rattachement est terminé au ' . dateFr(post('date_fin')) . ". Il reste dans l'historique du profil.");
+    }
+    rediriger('personnel-form', ['id' => $id]);
+}
+
+// ---------- Responsabilités sur une entité (US-04) ----------
+
+/** Confie une responsabilité au profil (formulaire de la fiche du profil). */
+function ajouterResponsabiliteDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+    $entiteId = idDepuis(post('entite_id'));
+    $fonction = post('fonction');
+    $dateDebut = post('date_debut');
+
+    $erreurs = validerResponsabilite($pdo, $id, $entiteId, $fonction, $dateDebut);
+    if ($erreurs) {
+        flash('erreur', implode(' ', $erreurs));
+    } else {
+        ajouterResponsabilite($pdo, $id, $entiteId, $fonction, $dateDebut);
+        flash('succes', nomComplet($profil) . ' reçoit la fonction « ' . FONCTIONS_GESTION[$fonction]
+            . ' » à partir du ' . dateFr($dateDebut) . ', avec le rôle Responsable sur ce périmètre.');
+    }
+    rediriger('personnel-form', ['id' => $id]);
+}
+
+/** Fin de mandat : la responsabilité reste dans l'historique, le rôle Responsable est retiré après cette date. */
+function terminerResponsabiliteDuProfil(PDO $pdo): void
+{
+    exigerPost();
+    $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
+    if ($profil === null) {
+        erreur(404, "Ce profil n'existe pas.");
+    }
+    $id = (int) $profil['id'];
+
+    $erreur = terminerResponsabilite($pdo, idDepuis(post('responsabilite_id')), $id, post('date_fin'));
+    if ($erreur !== null) {
+        flash('erreur', $erreur);
+    } else {
+        flash('succes', 'Le mandat se termine le ' . dateFr(post('date_fin'))
+            . ". Il reste dans l'historique du profil, et le rôle Responsable est retiré après cette date.");
     }
     rediriger('personnel-form', ['id' => $id]);
 }

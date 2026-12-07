@@ -35,7 +35,7 @@ final class OrganisationTest extends TestCase
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $pdo->exec(
-            "CREATE TABLE personnel (id INTEGER PRIMARY KEY, nom TEXT NOT NULL, prenom TEXT NOT NULL);
+            "CREATE TABLE personnel (id INTEGER PRIMARY KEY, nom TEXT NOT NULL, prenom TEXT NOT NULL, nom_usage TEXT);
             CREATE TABLE entite (
                 id INTEGER PRIMARY KEY, nom TEXT NOT NULL,
                 type_entite TEXT NOT NULL CHECK (type_entite IN ('LABORATOIRE', 'DEPARTEMENT', 'GROUPE')),
@@ -45,6 +45,10 @@ final class OrganisationTest extends TestCase
             CREATE TABLE personnel_rattachement (
                 id INTEGER PRIMARY KEY, personnel_id INTEGER NOT NULL, entite_id INTEGER NOT NULL,
                 date_debut TEXT NOT NULL, date_fin TEXT
+            );
+            CREATE TABLE responsabilite (
+                id INTEGER PRIMARY KEY, personnel_id INTEGER NOT NULL, entite_id INTEGER NOT NULL,
+                fonction TEXT NOT NULL, date_debut TEXT NOT NULL, date_fin TEXT
             );
             CREATE TABLE journal (
                 id INTEGER PRIMARY KEY, date_action TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, auteur_id INTEGER,
@@ -243,6 +247,7 @@ final class OrganisationTest extends TestCase
         $pdo = $this->base();
         $_SESSION = [];
         $arbre = arbreOrganisation($pdo);
+        $responsables = responsablesParEntite($pdo);
         $parents = parentsPossibles($pdo);
         $valeurs = ['nom' => '', 'type_entite' => 'GROUPE', 'parent_id' => 0];
         $erreurs = [];
@@ -277,6 +282,8 @@ final class OrganisationTest extends TestCase
         $quotiteEnCours = null;
         $rattachements = rattachementsDuPersonnel($pdo, self::JEAN);
         $groupes = groupesActifs($pdo);
+        $responsabilites = responsabilitesDuPersonnel($pdo, self::JEAN);
+        $entitesResponsabilite = entitesPourResponsabilite(arbreOrganisation($pdo));
 
         ob_start();
         require __DIR__ . '/../../views/personnel/formulaire.php';
