@@ -21,5 +21,6 @@
     <include file="changelogs/12-organisation-laboratoire.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/13-responsabilites.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/14-fusion-doublons.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/15-imports.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
