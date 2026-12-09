@@ -42,6 +42,7 @@ const OBJETS_JOURNAL = [
     'structure'                   => 'Structure',
     'type_activite'               => "Type d'activité",
     'gabarit'                     => 'Gabarit',
+    'import_fichier'              => 'Import de données',
 ];
 
 /**
