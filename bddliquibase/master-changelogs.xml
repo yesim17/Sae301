@@ -23,5 +23,10 @@
     <include file="changelogs/14-fusion-doublons.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/15-imports.sql" relativeToChangelogFile="true"/>
     <include file="changelogs/16-tableau-de-bord.sql" relativeToChangelogFile="true"/>
+    <include file="changelogs/17-relance-parametrables.sql" relativeToChangelogFile="true"/>
 
+
+
+
+    
 </databaseChangeLog>
