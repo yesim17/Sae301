@@ -1,27 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <databaseChangeLog
-    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
-    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <!-- Inclut automatiquement tous les fichiers de création de tables présents dans ton dossier "changelogs" -->
-   <include file="changelogs/01-creationde-tables.sql" relativeToChangelogFile="true"/>
-   <include file="changelogs/02-insert-donnees.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/03-historique-statut.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/03-relances.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/04-securite-acces.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/05-activite-collective.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/06-journal.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/07-historique-nom-usage.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/08-annexes-rapport.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/09-catalogue-activites.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/10-quotite-recherche.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/11-gel-campagne.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/12-organisation-laboratoire.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/13-responsabilites.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/14-fusion-doublons.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/15-imports.sql" relativeToChangelogFile="true"/>
-    <include file="changelogs/16-tableau-de-bord.sql" relativeToChangelogFile="true"/>
+ <!-- Inclut automatiquement tous les fichiers de création de tables présents dans ton dossier "changelogs" -->
+ <include file="changelogs/01-creationde-tables.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/02-insert-donnees.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/03-historique-statut.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/03-relances.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/04-securite-acces.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/05-activite-collective.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/06-journal.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/07-historique-nom-usage.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/08-annexes-rapport.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/09-catalogue-activites.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/10-quotite-recherche.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/11-gel-campagne.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/12-organisation-laboratoire.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/13-responsabilites.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/14-fusion-doublons.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/15-imports.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/16-tableau-de-bord.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/17-relance-parametrables.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>

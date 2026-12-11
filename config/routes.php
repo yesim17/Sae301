@@ -72,5 +72,8 @@ return [
 
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
+    'relances-reglages'    => ['relance', 'enregistrerReglagesRelances', 'RELANCE_SEND'],
+    'appel-projets-ajouter' => ['relance', 'ajouterAppelProjets', 'RELANCE_SEND'],
+    'appel-projets-retirer' => ['relance', 'retirerAppelProjetsPage', 'RELANCE_SEND'],
     'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
 ];
