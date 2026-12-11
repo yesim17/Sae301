@@ -1,3 +1,5 @@
 /bddliquibase/liquibase.properties
 /config/param.php
-
+/vendor/
+.phpunit.cache/
+UserStory.md
