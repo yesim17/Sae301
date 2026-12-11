@@ -15,11 +15,13 @@ function pageGrille(PDO $pdo): void
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cochees = is_array($_POST['cases'] ?? null) ? $_POST['cases'] : [];
 
-        // On parcourt les rôles et permissions existants : une valeur inventée est ignorée.
+        // On parcourt les rôles et permissions existants : une valeur inventée est ignorée,
+        // de même qu'une case interdite (contenu scientifique pour le gestionnaire RH).
         $cases = [];
         foreach ($roles as $role) {
             foreach ($permissions as $permission) {
-                if (isset($cochees[$role['id'] . '-' . $permission['id']])) {
+                if (isset($cochees[$role['id'] . '-' . $permission['id']])
+                    && !caseInterdite($role['code'], $permission['code'])) {
                     $cases[] = [(int) $role['id'], (int) $permission['id']];
                 }
             }

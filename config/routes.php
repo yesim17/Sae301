@@ -13,6 +13,8 @@
 return [
     'connexion'            => ['auth', 'pageConnexion', 'public'],
     'deconnexion'          => ['auth', 'deconnexion', 'connecte'],
+    // Information RGPD : lisible par tous, même sans être connecté.
+    'donnees-personnelles' => ['donnees', 'pageDonneesPersonnelles', 'public'],
 
     'activites'            => ['activite', 'pageMesActivites', 'connecte'],
     'soumettre'            => ['activite', 'soumettreSelection', 'ACTIVITE_CREATE'],
@@ -20,6 +22,8 @@ return [
     'activite'             => ['activite', 'pageDetail', 'connecte'],
     'participant-ajouter'  => ['activite', 'ajouterCoParticipant', 'ACTIVITE_CREATE'],
     'participant-retirer'  => ['activite', 'retirerCoParticipant', 'ACTIVITE_CREATE'],
+    // US-08 : annuler la fusion d'une déclaration avec une activité collective existante.
+    'fusion-annuler'       => ['activite', 'annulerFusionDeclaration', 'ACTIVITE_CREATE'],
     'bilan'                => ['activite', 'pageBilanEquipe', 'connecte'],
 
     'alertes'              => ['alerte', 'pageAlertes', 'connecte'],
@@ -28,10 +32,29 @@ return [
     'personnels'           => ['personnel', 'pageListePersonnels', 'PROFIL_DISABLE'],
     'personnel-form'       => ['personnel', 'pageFormulairePersonnel', 'PROFIL_DISABLE'],
     'personnel-activation' => ['personnel', 'changerActivation', 'PROFIL_DISABLE'],
+    // US-04 : organisation du laboratoire et rattachement des personnels aux groupes (gestionnaire RH).
+    'organisation'         => ['organisation', 'pageOrganisation', 'PROFIL_DISABLE'],
+    'rattachement-ajouter' => ['personnel', 'ajouterRattachementDuProfil', 'PROFIL_DISABLE'],
+    'rattachement-terminer'=> ['personnel', 'terminerRattachementDuProfil', 'PROFIL_DISABLE'],
+    // US-04 : responsabilités (fonctions de gestion) sur une entité, avec fin de mandat.
+    'responsabilite-ajouter' => ['personnel', 'ajouterResponsabiliteDuProfil', 'PROFIL_DISABLE'],
+    'responsabilite-terminer'=> ['personnel', 'terminerResponsabiliteDuProfil', 'PROFIL_DISABLE'],
 
     'delegations'          => ['droits', 'pageDelegations', 'connecte'],
     'delegation-revoquer'  => ['droits', 'annulerDelegation', 'connecte'],
     'grille'               => ['droits', 'pageGrille', 'titulaire:ADMIN_FONCTIONNEL'],
+    // Contient d'anciennes valeurs d'activités : jamais accordé au gestionnaire RH (voir model/droits.php).
+    'journal'              => ['journal', 'pageJournal', 'JOURNAL_VIEW'],
 
     'campagnes'            => ['campagne', 'pageCampagnes', 'CAMPAGNE_CREATE'],
+    // Contenu scientifique : jamais accordé au gestionnaire RH (voir model/droits.php).
+    'comparaison'          => ['comparaison', 'pageComparaison', 'ACTIVITE_COMPARE'],
+    'campagne-cloturer'    => ['campagne', 'cloturerCampagne', 'CAMPAGNE_CREATE'],
+    // US-14 : la réouverture d'une campagne gelée est réservée aux administrateurs fonctionnels titulaires.
+    'campagne-rouvrir'     => ['campagne', 'rouvrirCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
+    'campagne-regeler'     => ['campagne', 'regelerCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
+
+    'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
+    'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
+    'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
 ];
