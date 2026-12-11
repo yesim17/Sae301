@@ -6,10 +6,14 @@
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
 
+
 require_once __DIR__ . '/config/connexion.php';
 require_once __DIR__ . '/config/helpers.php';
 require_once __DIR__ . '/model/droits.php';
 require_once __DIR__ . '/model/participation.php';
+require_once __DIR__ . '/model/personnel.php';
+require_once __DIR__ . '/model/journal.php';
+require_once __DIR__ . '/model/gel.php';
 
 // Même fuseau pour PHP et PostgreSQL : les dates de délégation sont saisies en heure française.
 date_default_timezone_set('Europe/Paris');
@@ -21,6 +25,11 @@ $nbAlertes = 0;
 $page = '';
 
 try {
+    // Tant que la personne connectée n'est pas chargée, les actions sont tracées comme automatiques.
+    definirAuteurJournal(null);
+    // Les entrées du journal plus anciennes que la durée de conservation sont supprimées.
+    purgerJournal($pdo);
+
     // Les délégations arrivées à échéance sont révoquées à chaque requête.
     revoquerDelegationsEchues($pdo);
 
@@ -32,6 +41,8 @@ try {
             flash('erreur', 'Votre profil a été désactivé : vous avez été déconnecté.');
         } else {
             $nbAlertes = compterAlertesNonLues($pdo, $moi['id']);
+            // À partir d'ici, toute création, modification ou suppression est attribuée à cette personne.
+            definirAuteurJournal((int) $moi['id']);
         }
     }
 
@@ -46,7 +57,7 @@ try {
         if ($moi === null) {
             rediriger('connexion');
         }
-        erreur(403, "Vous n'avez pas les droits nécessaires pour accéder à cette page.");
+        erreur(403, messageRefus($pdo, $droit));
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValide()) {
@@ -55,7 +66,14 @@ try {
 
     require_once __DIR__ . '/controller/' . $controleur . '.php';
     $action($pdo);
+} catch (PeriodeGeleeException $e) {
+    // US-14 : écriture refusée dans la période d'une campagne gelée (model/gel.php).
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    erreur(423, $e->getMessage());
 } catch (PDOException $e) {
-    error_log('Erreur SQL : ' . $e->getMessage());
-    erreur(500, "Une erreur technique est survenue. Votre action n'a pas été enregistrée.");
+    echo "<h1>Erreur SQL Critique :</h1>";
+    echo "<p>" . $e->getMessage() . "</p>";
+    exit();
 }

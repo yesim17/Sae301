@@ -1,10 +1,11 @@
 <?php
 // controller/activite.php
-// Dossier personnel (recherche, filtres, tri), déclaration d'activité et bilan d'équipe.
+// Dossier personnel (recherche, filtres, tri), déclaration d'activité, doublons (US-08) et bilan d'équipe.
 
 require_once __DIR__ . '/../model/activite.php';
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
+require_once __DIR__ . '/../model/doublon.php';
 
 const CLES_FILTRES = ['q', 'du', 'au', 'nature', 'type', 'statut', 'tri', 'sens'];
 
@@ -72,9 +73,15 @@ function soumettreSelection(PDO $pdo): void
     if (!$ids) {
         flash('erreur', 'Cochez au moins une activité à soumettre.');
     } else {
+        $gelees = compterBrouillonsGeles($pdo, $ids, moi()['id']);
         $nombre = soumettreActivites($pdo, $ids, moi()['id']);
+        if ($gelees > 0) {
+            flash('erreur', 'Brouillons non soumis car la période de leur campagne est gelée (campagne clôturée) : ' . $gelees . '.');
+        }
         if ($nombre === 0) {
-            flash('erreur', "Aucune activité soumise : seuls vos brouillons peuvent l'être.");
+            if ($gelees === 0) {
+                flash('erreur', "Aucune activité soumise : seuls vos brouillons peuvent l'être.");
+            }
         } else {
             flash('succes', $nombre === 1 ? '1 activité soumise.' : $nombre . ' activités soumises.');
         }
@@ -143,6 +150,12 @@ function validerActivite(array $v, array $types, array $structures, array $colle
     $type = typeChoisi($types, $v['type_activite_id']);
     if ($type === null) {
         $erreurs['type_activite_id'] = "Choisissez un type d'activité dans le catalogue.";
+    } elseif ($v['mode'] === 'collective' && empty($type['est_collectif'])) {
+        $collectifs = array_column(array_filter($types, function (array $t): bool {
+            return !empty($t['est_collectif']);
+        }), 'libelle');
+        $erreurs['type_activite_id'] = 'Une activité collective doit être de l\'un de ces types : '
+            . implode(', ', $collectifs) . '.';
     }
     if ($v['titre'] === '') {
         $erreurs['titre'] = 'Le titre est obligatoire.';
@@ -168,6 +181,8 @@ function validerActivite(array $v, array $types, array $structures, array $colle
             } elseif ($champ['format'] === 'nombre' && $valeur !== ''
                 && (!is_numeric($valeur) || (float) $valeur <= 0)) {
                 $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être un nombre positif.';
+            } elseif ($champ['format'] === 'date' && $valeur !== '' && !dateValide($valeur)) {
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être une date valide.';
             } elseif (tropLong($valeur, 500)) {
                 $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » est trop long.';
             }
@@ -196,8 +211,8 @@ function validerParticipants(array $participants, array $collegues): array
             $erreurs['participant_' . $i] = $numero . 'cette personne est déjà dans la liste.';
         } elseif ($participant['role'] === '') {
             $erreurs['participant_' . $i] = $numero . 'le rôle est obligatoire.';
-        } elseif (tropLong($participant['role'], 100)) {
-            $erreurs['participant_' . $i] = $numero . 'le rôle ne doit pas dépasser 100 caractères.';
+        } elseif (!in_array($participant['role'], ROLES_PARTICIPATION, true)) {
+            $erreurs['participant_' . $i] = $numero . 'choisissez un rôle dans la liste.';
         }
         $dejaVus[] = $participant['personnel_id'];
     }
@@ -211,7 +226,8 @@ function composerDescription(array $champs, array $specifiques, string $descript
     foreach ($champs as $nom => $champ) {
         $valeur = $specifiques[$nom] ?? '';
         if ($valeur !== '') {
-            $lignes[] = $champ['libelle'] . ' : ' . $valeur;
+            // Une date est écrite au format français (JJ/MM/AAAA) dans la description.
+            $lignes[] = $champ['libelle'] . ' : ' . ($champ['format'] === 'date' ? dateFr($valeur) : $valeur);
         }
     }
     $texte = implode("\n", $lignes);
@@ -228,6 +244,9 @@ function pageDeclarer(PDO $pdo): void
     $structures = structures($pdo);
     $collegues = personnelsActifs($pdo, $utilisateur['id']);
     $erreurs = [];
+    // US-08 : activités collectives qui ressemblent à la déclaration (affichées dans une alerte).
+    $doublons = [];
+    $roleFusion = 'Contributeur';
     $valeurs = [
         'mode' => 'individuelle',
         'type_activite_id' => 0,
@@ -243,7 +262,32 @@ function pageDeclarer(PDO $pdo): void
         $valeurs = lireFormulaireActivite();
         $erreurs = validerActivite($valeurs, $types, $structures, $collegues);
 
-        if (!$erreurs) {
+        // US-14 : une activité ne peut pas être déclarée dans la période d'une campagne clôturée.
+        if (!isset($erreurs['date_activite'])) {
+            $campagneGelee = campagneGelantLaPeriode($pdo, $valeurs['date_activite'], (int) $utilisateur['id']);
+            if ($campagneGelee !== null) {
+                $erreurs['date_activite'] = messagePeriodeGelee($campagneGelee);
+            }
+        }
+
+        // US-08 : avant de créer une activité collective, on cherche si un collègue l'a déjà déclarée.
+        if (!$erreurs && $valeurs['mode'] === 'collective') {
+            $doublons = activitesCollectivesSimilaires(
+                $pdo, $valeurs['titre'], $valeurs['type_activite_id'], $valeurs['date_activite'], (int) $utilisateur['id']
+            );
+            // Choix fait dans l'alerte : « creer » (ce n'est pas la même activité) ou l'identifiant de l'activité à rejoindre.
+            $choix = post('choix_doublon');
+            $roleFusion = post('role_fusion');
+            if ($choix === 'creer') {
+                // La personne a vu l'alerte et crée quand même sa déclaration : on ne bloque pas.
+                $doublons = [];
+            } elseif (idDepuis($choix) !== 0) {
+                // Elle a choisi de fusionner avec l'une des activités proposées.
+                $erreurs = fusionnerDepuisLeFormulaire($pdo, $valeurs, $types, $doublons, idDepuis($choix), $roleFusion);
+            }
+        }
+
+        if (!$erreurs && !$doublons) {
             $estCollective = $valeurs['mode'] === 'collective';
             $type = typeChoisi($types, $valeurs['type_activite_id']);
             $id = creerActivite($pdo, [
@@ -273,7 +317,63 @@ function pageDeclarer(PDO $pdo): void
         'types' => $types,
         'structures' => $structures,
         'collegues' => $collegues,
+        'doublons' => $doublons,
+        'roleFusion' => in_array($roleFusion, ROLES_PARTICIPATION, true) ? $roleFusion : 'Contributeur',
     ]);
+}
+
+/**
+ * US-08 : fusionne la déclaration du formulaire avec l'activité choisie parmi les doublons proposés.
+ * En cas de succès, redirige vers l'activité existante. Sinon, renvoie les erreurs à afficher.
+ */
+function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, array $doublons, int $activiteId, string $role): array
+{
+    $utilisateur = moi();
+    $cible = doublonChoisi($doublons, $activiteId);
+    if ($cible === null) {
+        return ['fusion' => "Cette activité ne fait pas partie des doublons proposés : la fusion n'a pas été faite."];
+    }
+    if ($cible['participation_id'] !== null) {
+        return ['fusion' => 'Vous participez déjà à cette activité : inutile de la déclarer une deuxième fois.'];
+    }
+    if (!in_array($role, ROLES_PARTICIPATION, true)) {
+        return ['fusion' => 'Choisissez votre rôle dans cette activité.'];
+    }
+
+    $type = typeChoisi($types, $valeurs['type_activite_id']);
+    $declaration = [
+        'titre' => $valeurs['titre'],
+        'description' => composerDescription(CHAMPS_PAR_TYPE[$type['code']] ?? [], $valeurs['specifiques'], $valeurs['description']),
+        'date_activite' => $valeurs['date_activite'],
+        'type_activite_id' => $valeurs['type_activite_id'],
+        'structure_id' => $valeurs['structure_id'] !== 0 ? $valeurs['structure_id'] : null,
+    ];
+    try {
+        fusionnerDeclaration($pdo, $activiteId, (int) $utilisateur['id'], $declaration, $valeurs['participants'], $role, nomComplet($utilisateur));
+    } catch (PeriodeGeleeException $e) {
+        return ['fusion' => $e->getMessage()];
+    }
+
+    flash('succes', 'Votre déclaration a été fusionnée avec cette activité : vous en êtes maintenant co-participant(e), '
+        . "sans doublon. Vous pouvez annuler la fusion plus bas sur cette page.");
+    rediriger('activite', ['id' => $activiteId]);
+    return [];
+}
+
+/** US-08 : annule une fusion ; la déclaration redevient une activité séparée. */
+function annulerFusionDeclaration(PDO $pdo): void
+{
+    exigerPost();
+    $utilisateur = moi();
+    // Une période gelée lève une PeriodeGeleeException : index.php affiche alors le message du gel.
+    $nouvelle = annulerFusion($pdo, idDepuis(post('fusion_id')), (int) $utilisateur['id'], nomComplet($utilisateur));
+    if ($nouvelle === 0) {
+        flash('erreur', "Cette fusion n'existe pas, ne vous concerne pas ou a déjà été annulée.");
+        rediriger('activites');
+    }
+    flash('succes', 'La fusion est annulée : votre déclaration est de nouveau une activité séparée (en brouillon), '
+        . 'avec les co-participants que vous aviez indiqués.');
+    rediriger('activite', ['id' => $nouvelle]);
 }
 
 // ---------- Détail d'une activité et co-participants ----------
@@ -282,18 +382,35 @@ function pageDetail(PDO $pdo): void
 {
     $utilisateur = moi();
     $id = idDepuis(get('id'));
-    $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], $utilisateur['structure_id']);
+    // Le gestionnaire RH ne voit pas les activités collectives de sa structure (contenu scientifique) :
+    // structureConsultable() renvoie null pour lui.
+    $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], structureConsultable($utilisateur));
     if ($activite === null) {
+        if (!$utilisateur['acces_scientifique']) {
+            erreur(403, messageContenuScientifiqueRefuse());
+        }
         erreur(404, "Cette activité n'existe pas ou vous n'y avez pas accès.");
     }
 
     $estDeclarant = (int) $activite['personnel_id'] === (int) $utilisateur['id'];
+    // US-14 : période gelée si la campagne qui la couvre est clôturée (sauf réouverture exceptionnelle).
+    $campagneGelee = campagneGelantLaPeriode($pdo, $activite['date_activite'], (int) $activite['personnel_id']);
+    // Ouvrir l'activité d'un collègue, c'est consulter une donnée individuelle : on la trace.
+    if (!$estDeclarant) {
+        journaliserConsultation($pdo, (int) $utilisateur['id'], 'activite', $id);
+    }
+    $fusion = fusionEnCours($pdo, $id, (int) $utilisateur['id']);
+    $gelFusion = $fusion !== null ? gelEmpechantAnnulation($pdo, $fusion) : null;
     afficher('activite/detail', [
         'activite' => $activite,
         'participants' => participantsDesActivites($pdo, [$id])[$id] ?? [],
         'estDeclarant' => $estDeclarant,
-        'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE'),
+        'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE') && $campagneGelee === null,
+        'messageGel' => $campagneGelee !== null ? messagePeriodeGelee($campagneGelee) : null,
         'collegues' => personnelsActifs($pdo, $utilisateur['id']),
+        // US-08 : si j'ai fusionné ma déclaration avec cette activité, je peux annuler (sauf période gelée).
+        'fusion' => $fusion,
+        'messageGelFusion' => $gelFusion !== null ? messagePeriodeGelee($gelFusion) : null,
     ]);
 }
 

@@ -3,6 +3,10 @@
     <a class="bouton bouton-secondaire" href="<?= e(lien('activites')) ?>">Retour au dossier</a>
 </div>
 
+<?php if (!empty($messageGel)): ?>
+    <div class="message message-erreur" role="status"><?= e($messageGel) ?></div>
+<?php endif; ?>
+
 <section class="carte">
     <dl class="fiche">
         <div><dt>Date</dt><dd><?= e(dateFr($activite['date_activite'])) ?></dd></div>
@@ -27,33 +31,33 @@
             <div class="tableau-defilant">
                 <table>
                     <thead>
-                        <tr>
-                            <th scope="col">Personne</th>
-                            <th scope="col">Rôle</th>
-                            <th scope="col">Réponse</th>
-                            <?php if ($peutModifierParticipants): ?><th scope="col"><span class="visuellement-cache">Actions</span></th><?php endif; ?>
-                        </tr>
+                    <tr>
+                        <th scope="col">Personne</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col">Réponse</th>
+                        <?php if ($peutModifierParticipants): ?><th scope="col"><span class="visuellement-cache">Actions</span></th><?php endif; ?>
+                    </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($participants as $participant): ?>
-                            <tr>
-                                <td><?= e(libellePersonnel($participant)) ?></td>
-                                <td><?= e($participant['role']) ?></td>
-                                <td><span class="badge badge-<?= e($participant['statut']) ?>"><?= e(STATUTS_PARTICIPATION[$participant['statut']] ?? $participant['statut']) ?></span></td>
-                                <?php if ($peutModifierParticipants): ?>
-                                    <td>
-                                        <?php if ($participant['statut'] !== 'CONFIRME'): ?>
-                                            <form method="post" action="<?= e(lien('participant-retirer')) ?>">
-                                                <?= champCsrf() ?>
-                                                <input type="hidden" name="activite_id" value="<?= (int) $activite['id'] ?>">
-                                                <input type="hidden" name="participation_id" value="<?= (int) $participant['id'] ?>">
-                                                <button type="submit" class="bouton bouton-secondaire">Retirer</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    </td>
-                                <?php endif; ?>
-                            </tr>
-                        <?php endforeach; ?>
+                    <?php foreach ($participants as $participant): ?>
+                        <tr>
+                            <td><?= e(libellePersonnel($participant)) ?></td>
+                            <td><?= e($participant['role']) ?></td>
+                            <td><span class="badge badge-<?= e($participant['statut']) ?>"><?= e(STATUTS_PARTICIPATION[$participant['statut']] ?? $participant['statut']) ?></span></td>
+                            <?php if ($peutModifierParticipants): ?>
+                                <td>
+                                    <?php if ($participant['statut'] !== 'CONFIRME'): ?>
+                                        <form method="post" action="<?= e(lien('participant-retirer')) ?>">
+                                            <?= champCsrf() ?>
+                                            <input type="hidden" name="activite_id" value="<?= (int) $activite['id'] ?>">
+                                            <input type="hidden" name="participation_id" value="<?= (int) $participant['id'] ?>">
+                                            <button type="submit" class="bouton bouton-secondaire">Retirer</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
@@ -75,9 +79,35 @@
                 </div>
                 <div class="champ">
                     <label for="ajout-role">Rôle <span class="requis">*</span></label>
-                    <input type="text" id="ajout-role" name="role" maxlength="100">
+                    <select id="ajout-role" name="role">
+                        <option value="">Choisir un rôle</option>
+                        <?php foreach (ROLES_PARTICIPATION as $role): ?>
+                            <option value="<?= e($role) ?>"><?= e($role) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 <button type="submit" class="bouton">Ajouter</button>
+            </form>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<?php if (!empty($fusion)): ?>
+    <?php // US-08 : j'ai fusionné ma déclaration avec cette activité ; je peux annuler, sauf si une période est gelée. ?>
+    <section class="carte" aria-labelledby="titre-fusion">
+        <h2 id="titre-fusion">Votre déclaration fusionnée</h2>
+        <p>Le <?= e(dateHeureFr($fusion['fusionne_le'])) ?>, vous avez fusionné votre déclaration
+            « <?= e($fusion['titre']) ?> » du <?= e(dateFr($fusion['date_activite'])) ?> avec cette activité :
+            vous en êtes co-participant(e) avec le rôle « <?= e($fusion['role']) ?> ».</p>
+        <?php if (!empty($messageGelFusion)): ?>
+            <p class="message message-erreur" role="status">Annulation impossible : <?= e($messageGelFusion) ?></p>
+        <?php else: ?>
+            <p class="aide">Si ce n'était pas la même activité, annulez la fusion : vous ne serez plus co-participant(e) ici,
+                et votre déclaration redeviendra une activité séparée (en brouillon), avec vos co-participants.</p>
+            <form method="post" action="<?= e(lien('fusion-annuler')) ?>">
+                <?= champCsrf() ?>
+                <input type="hidden" name="fusion_id" value="<?= (int) $fusion['id'] ?>">
+                <button type="submit" class="bouton bouton-secondaire">Annuler la fusion</button>
             </form>
         <?php endif; ?>
     </section>
