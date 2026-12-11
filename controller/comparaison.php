@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../model/campagne.php';
 require_once __DIR__ . '/../model/comparaison.php';
+require_once __DIR__ . '/../model/tableau.php';
 
 function dureeEnJours(array $campagne): int
 {
@@ -19,6 +20,30 @@ function regrouperParType(array $lignes): array
 
 function pageComparaison(PDO $pdo): void
 {
+    // US-17 : la comparaison est réservée aux responsables (direction ou responsabilité en cours),
+    // et elle porte sur un niveau de leur périmètre : laboratoire, département ou groupe.
+    $perimetre = perimetreResponsable($pdo, (int) moi()['id']);
+    if (!$perimetre) {
+        erreur(403, "Accès refusé : la comparaison de périodes est réservée aux personnes qui ont une responsabilité en cours "
+            . "(direction ou responsabilité d'un laboratoire, d'un département ou d'un groupe).");
+    }
+    $entites = entitesDuPerimetre($pdo, $perimetre);
+    $toutesEntites = $pdo->query('SELECT id, nom, type_entite, parent_id FROM entite')->fetchAll();
+    $idEntite = idDepuis(get('entite'));
+    if ($idEntite === 0) {
+        $idEntite = (int) $entites[0]['id'];
+    }
+    if (!in_array($idEntite, $perimetre, true)) {
+        erreur(403, "Accès refusé : vous n'êtes pas responsable de ce périmètre.");
+    }
+    $entite = null;
+    foreach ($entites as $choix) {
+        if ((int) $choix['id'] === $idEntite) {
+            $entite = $choix;
+        }
+    }
+    $entiteIds = sousEntites($toutesEntites, $idEntite);
+
     $campagnes = listerCampagnes($pdo);
     $parId = array_column($campagnes, null, 'id');
     $idA = idDepuis(get('a'));
@@ -46,8 +71,8 @@ function pageComparaison(PDO $pdo): void
                     $alertes[] = "Attention : les deux campagnes n'ont pas la même durée ($dureeA jours contre $dureeB jours). La comparaison peut être biaisée.";
                 }
 
-                $parTypeA = regrouperParType(agregerActivitesParType($pdo, $a['date_debut'], $a['date_fin']));
-                $parTypeB = regrouperParType(agregerActivitesParType($pdo, $b['date_debut'], $b['date_fin']));
+                $parTypeA = regrouperParType(agregerActivitesParTypePerimetre($pdo, $entiteIds, $a['date_debut'], $a['date_fin']));
+                $parTypeB = regrouperParType(agregerActivitesParTypePerimetre($pdo, $entiteIds, $b['date_debut'], $b['date_fin']));
 
                 if (!$parTypeA || !$parTypeB) {
                     $insuffisant = true;
@@ -63,6 +88,7 @@ function pageComparaison(PDO $pdo): void
                     }
 
                     $resultat = [
+                        'entite' => $entite,
                         'a' => $a,
                         'b' => $b,
                         'types' => array_values($types),
@@ -77,6 +103,9 @@ function pageComparaison(PDO $pdo): void
     }
 
     afficher('comparaison/index', [
+        'entites' => $entites,
+        'idEntite' => $idEntite,
+        'entite' => $entite,
         'campagnes' => $campagnes,
         'idA' => $idA,
         'idB' => $idB,
