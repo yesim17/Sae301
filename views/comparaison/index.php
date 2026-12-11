@@ -1,7 +1,7 @@
 <div class="titre-page">
     <h1>Comparaison de périodes</h1>
 </div>
-<p class="aide">Comparez l'évolution des activités déclarées entre deux campagnes.</p>
+<p class="aide">Comparez l'évolution des activités soumises entre deux campagnes, pour le niveau de l'organisation de votre choix (laboratoire, département ou groupe, avec tout ce qui est en dessous).</p>
 
 <?php foreach ($erreurs as $texte): ?>
     <div class="message message-erreur" role="alert"><?= e($texte) ?></div>
@@ -18,6 +18,16 @@
     <form class="carte" method="get" action="index.php">
         <input type="hidden" name="page" value="comparaison">
         <div class="grille-champs">
+            <div class="champ">
+                <label for="entite">Niveau comparé <span class="requis">*</span></label>
+                <select id="entite" name="entite" required>
+                    <?php foreach ($entites as $choix): ?>
+                        <option value="<?= (int) $choix['id'] ?>"<?= $idEntite === (int) $choix['id'] ? ' selected' : '' ?>>
+                            <?= e(TYPES_ENTITE[$choix['type_entite']] . ' : ' . $choix['nom']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div class="champ">
                 <label for="a">Période A <span class="requis">*</span></label>
                 <select id="a" name="a" required>
@@ -56,6 +66,7 @@
     <section class="carte">
         <h2>Activités par type d'activité</h2>
         <p class="aide">
+            <?= e(TYPES_ENTITE[$resultat['entite']['type_entite']]) ?> : <?= e($resultat['entite']['nom']) ?>.
             <?= e($resultat['a']['titre']) ?> : <?= (int) $resultat['total_a'] ?> activité(s) —
             <?= e($resultat['b']['titre']) ?> : <?= (int) $resultat['total_b'] ?> activité(s)
         </p>

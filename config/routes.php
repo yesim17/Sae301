@@ -54,7 +54,26 @@ return [
     'campagne-rouvrir'     => ['campagne', 'rouvrirCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
     'campagne-regeler'     => ['campagne', 'regelerCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
 
+    // US-12 : imports. Le personnel importe ses publications (fichier BibTeX ou HAL) ; l'administrateur
+    // fonctionnel importe les données d'enseignement. Les pages d'un import vérifient elles-mêmes qui peut le gérer.
+    'mes-imports'          => ['import', 'pageMesImports', 'ACTIVITE_CREATE'],
+    'identifiants-enregistrer' => ['import', 'enregistrerMesIdentifiants', 'ACTIVITE_CREATE'],
+    'import-publications'  => ['import', 'importerPublications', 'ACTIVITE_CREATE'],
+    'import-hal'           => ['import', 'importerDepuisHal', 'ACTIVITE_CREATE'],
+    'import-enseignement'  => ['import', 'pageImportEnseignement', 'IMPORT_ENSEIGNEMENT'],
+    'import'               => ['import', 'pageImport', 'connecte'],
+    'import-valider'       => ['import', 'validerImportDepuisRapport', 'connecte'],
+    'import-annuler'       => ['import', 'annulerImportDepuisRapport', 'connecte'],
+    'import-abandonner'    => ['import', 'abandonnerImportDepuisRapport', 'connecte'],
+    'import-completer'     => ['import', 'pageCompleterActivite', 'ACTIVITE_CREATE'],
+
+    // US-15 : tableau de bord du responsable. La page vérifie aussi que le périmètre choisi est le sien.
+    'tableau-de-bord'      => ['tableau', 'pageTableauDeBord', 'TABLEAU_BORD_VIEW'],
+
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
+    'relances-reglages'    => ['relance', 'enregistrerReglagesRelances', 'RELANCE_SEND'],
+    'appel-projets-ajouter' => ['relance', 'ajouterAppelProjets', 'RELANCE_SEND'],
+    'appel-projets-retirer' => ['relance', 'retirerAppelProjetsPage', 'RELANCE_SEND'],
     'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
 ];

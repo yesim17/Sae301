@@ -43,6 +43,8 @@ const OBJETS_JOURNAL = [
     'type_activite'               => "Type d'activité",
     'gabarit'                     => 'Gabarit',
     'import_fichier'              => 'Import de données',
+    'reglage_relance'             => 'Réglages des relances',
+    'appel_projets'               => "Appel à projets",
 ];
 
 /**
