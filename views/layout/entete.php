@@ -4,6 +4,8 @@ $menu = [
     'activites'   => 'Mon dossier',
     'generer_rapport' => 'Mon rapport',
     'declarer'    => 'Déclarer',
+    'mes-imports' => 'Mes imports',
+    'tableau-de-bord' => 'Tableau de bord',
     'bilan'       => "Bilan d'équipe",
     'alertes'     => 'Alertes',
     'delegations' => 'Délégations',
@@ -14,6 +16,7 @@ $menu = [
     'campagnes'   => 'Campagnes',
     'comparaison' => 'Comparaison',
     'relances'    => 'Relances',
+    'import-enseignement' => 'Import enseignement',
 ];
 $utilisateurConnecte = moi();
 ?>
