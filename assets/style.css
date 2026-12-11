@@ -253,3 +253,32 @@ tbody th { font-weight: 400; }
 .arbre > li { margin: .35rem 0; }
 /* US-04 : responsable en cours affiché à côté du nom de l'entité. */
 .pastille-responsable { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border-radius: 1em; background: var(--succes-fond); color: var(--succes); font-size: .875rem; }
+/* US-12 : imports (rapport d'anomalies, statut d'un import, barre de progression de l'envoi). */
+.resume-import { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; margin: 0 0 1rem; padding: 0; }
+.resume-erreurs { color: var(--danger); }
+.resume-avertissements { color: var(--attente); }
+tr.ligne-bloquante td { background: var(--danger-fond); }
+tr.ligne-avertie td { background: var(--attente-fond); }
+.badge-import-PREVISUALISE { background: var(--attente-fond); color: var(--attente); }
+.badge-import-VALIDE { background: var(--succes-fond); color: var(--succes); }
+.badge-import-ANNULE { background: var(--fond); color: var(--texte-doux); }
+.progression-import { display: block; width: 100%; max-width: 26rem; margin: .5rem 0; }
+/* US-15 : tableau de bord du responsable. */
+.indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; list-style: none; margin: 0 0 1rem; padding: 0; }
+.indicateur { padding: 1rem; border: 1px solid var(--bordure); border-radius: 8px; background: var(--carte); color: var(--texte-doux); }
+.indicateur .chiffre { display: block; color: var(--texte); font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
+.grille-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 1.5rem; }
+.grille-deux > .carte { margin-bottom: 1rem; }
+.colonne-nombre { text-align: right; white-space: nowrap; }
+.bouton-tri { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.tableau-bord tbody th { font-weight: 400; }
+tr.ligne-somme th, tr.ligne-somme td { color: var(--texte-doux); }
+tr.ligne-total th, tr.ligne-total td { border-top: 2px solid var(--texte); font-weight: 700; }
+input.champ-ordre { width: 5rem; }
+.tableau-bord thead th { white-space: normal; vertical-align: bottom; }
+.tableau-bord th[scope="row"] { min-width: 12rem; }
+.precision { color: var(--texte-doux); font-weight: 400; }
+.liste-cases { list-style: none; margin: 0; padding: 0; }
+.liste-cases li { margin-bottom: .35rem; }
+.badge-sorti { background: var(--fond); color: var(--texte-doux); }
+details.carte > summary { cursor: pointer; font-weight: 600; }
