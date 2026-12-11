@@ -1,0 +1,6 @@
+identifiant;date;enseignement;type;formation;heures
+0000-0002-1825-0097;15/01/2026;R3.07 SQL dans un langage de programmation;TD;BUT Informatique 2e année;24,5
+0000-0002-1825-0097;20/01/2026;R3.07 SQL dans un langage de programmation;TP;BUT Informatique 2e année;12
+12345678X;22/01/2026;R1.05 Introduction aux bases de données;CM;BUT Informatique 1re année;10
+TPETIT2026;03/02/2026;Automatique avancée;CM;Master 1;18
+INCONNU2026;03/02/2026;Cours d'un enseignant absent du laboratoire;CM;BUT Informatique;8
