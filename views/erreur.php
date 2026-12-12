@@ -1,6 +1,6 @@
 <section class="carte erreur-page">
-    <p class="code-erreur">Erreur <?= (int) $code ?></p>
-    <h1><?= $code === 403 ? 'Accès refusé' : 'Action impossible' ?></h1>
+    <p class="code-erreur"><?= e(t('erreur.code', ['%code%' => $code])) ?></p>
+    <h1><?= e($code === 403 ? t('erreur.acces_refuse') : t('erreur.action_impossible')) ?></h1>
     <p><?= e($message) ?></p>
-    <p><a href="index.php">Revenir à l'accueil</a></p>
+    <p><a href="index.php"><?= e(t('erreur.retour_accueil')) ?></a></p>
 </section>
