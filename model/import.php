@@ -48,7 +48,7 @@ function validerIdentifiantsChercheur(PDO $pdo, array $saisis, int $personnelId)
         $valeur = normaliserIdentifiant($nom, $saisi);
         if ($valeur === null) {
             $exemples = ['orcid' => '0000-0002-1825-0097', 'idhal' => 'jean-dupont', 'idref' => '03181589X'];
-            $erreurs[$nom] = t('import.erreur_identifiant_invalide', ['%libelle%' => $libelle, '%saisi%' => $saisi, '%exemple%' => $exemples[$nom]]);
+            $erreurs[$nom] = "L'identifiant $libelle « $saisi » n'est pas valide (exemple : " . $exemples[$nom] . ').';
             continue;
         }
         // $nom vient de la liste IDENTIFIANTS_CHERCHEUR : on peut l'écrire dans la requête.
@@ -56,7 +56,7 @@ function validerIdentifiantsChercheur(PDO $pdo, array $saisis, int $personnelId)
         $requete->execute(['valeur' => $valeur, 'id' => $personnelId]);
         $autre = $requete->fetch();
         if ($autre) {
-            $erreurs[$nom] = t('import.erreur_identifiant_pris', ['%libelle%' => $libelle, '%valeur%' => $valeur, '%profil%' => nomComplet($autre)]);
+            $erreurs[$nom] = "L'identifiant $libelle $valeur est déjà enregistré dans le profil de " . nomComplet($autre) . '.';
             continue;
         }
         $valeurs[$nom] = $valeur;
@@ -521,7 +521,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
 {
     $avant = ligneJournal($pdo, 'import_fichier', ['id' => $importId]);
     if ($avant === null || $avant['statut'] !== 'VALIDE') {
-        return t('import.annulation_import_non_valide');
+        return 'Seul un import validé peut être annulé.';
     }
     $lignes = lignesAAnnuler($pdo, $importId);
 
@@ -530,10 +530,9 @@ function annulerImport(PDO $pdo, int $importId): ?string
     // mêmes activités, il faut l'annuler d'abord (sinon son compte rendu parlerait d'activités disparues).
     $plusRecent = importPlusRecentSurLesMemesDonnees($pdo, $importId);
     if ($plusRecent !== null) {
-        return t('import.annulation_import_plus_recent', [
-            '%fichier%' => $plusRecent['nom_fichier'],
-            '%date%' => dateHeureFr($plusRecent['valide_le']),
-        ]);
+        return 'Annulation impossible : l\'import « ' . $plusRecent['nom_fichier'] . ' » du '
+            . dateHeureFr($plusRecent['valide_le']) . ', validé après celui-ci, a repris les mêmes données. '
+            . 'Annulez-le d\'abord.';
     }
     foreach ($lignes as $ligne) {
         $dates = [$ligne['date_actuelle']];
@@ -543,12 +542,9 @@ function annulerImport(PDO $pdo, int $importId): ?string
         foreach ($dates as $date) {
             $campagne = campagneGelantLaPeriode($pdo, $date, (int) $ligne['personnel_actuel']);
             if ($campagne !== null) {
-                return t('import.annulation_periode_close', [
-                    '%campagne%' => $campagne['titre'],
-                    '%debut%' => dateFr($campagne['date_debut']),
-                    '%fin%' => dateFr($campagne['date_fin']),
-                    '%ligne%' => $ligne['numero'],
-                ]);
+                return 'Annulation impossible : la campagne « ' . $campagne['titre'] . ' » (du '
+                    . dateFr($campagne['date_debut']) . ' au ' . dateFr($campagne['date_fin'])
+                    . ') est close, et cet import contient des données de sa période (ligne ' . $ligne['numero'] . ').';
             }
         }
     }
@@ -561,7 +557,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
     $requete->execute(['id' => $importId]);
     if ($requete->rowCount() === 0) {
         $pdo->rollBack();
-        return t('import.annulation_deja_annule');
+        return 'Cet import a déjà été annulé.';
     }
     foreach ($lignes as $ligne) {
         $activiteId = (int) $ligne['activite_id'];

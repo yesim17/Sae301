@@ -2,35 +2,25 @@
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
-/** État d'une délégation : la valeur vient de la requête SQL (français), elle est traduite ici. */
-$libelleEtat = function (string $etat): string {
-    return match ($etat) {
-        'À venir'  => t('droits.etat.a_venir'),
-        'En cours' => t('droits.etat.en_cours'),
-        'Expirée'  => t('droits.etat.expiree'),
-        'Révoquée' => t('droits.etat.revoquee'),
-        default    => $etat,
-    };
-};
 ?>
 <div class="titre-page">
-    <h1><?= e(t('droits.delegations.titre')) ?></h1>
+    <h1>Délégations de droits</h1>
 </div>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
 <section class="carte">
-    <h2><?= e(t('droits.delegations.sous_titre')) ?></h2>
+    <h2>Déléguer un rôle à un collègue</h2>
     <?php if (!$roles): ?>
-        <p><?= e(t('droits.delegations.aucun_role')) ?></p>
+        <p>Vous ne détenez aucun rôle à déléguer.</p>
     <?php else: ?>
         <form method="post" action="<?= e(lien('delegations')) ?>" novalidate>
             <?= champCsrf() ?>
             <div class="grille-champs">
                 <div class="champ">
-                    <label for="delegataire_id"><?= e(t('droits.delegations.collegue')) ?> <span class="requis">*</span></label>
+                    <label for="delegataire_id">Collègue <span class="requis">*</span></label>
                     <select id="delegataire_id" name="delegataire_id">
-                        <option value=""><?= e(t('droits.delegations.choisir_personne')) ?></option>
+                        <option value="">Choisir une personne</option>
                         <?php foreach ($collegues as $collegue): ?>
                             <option value="<?= (int) $collegue['id'] ?>"<?= $valeurs['delegataire_id'] === (int) $collegue['id'] ? ' selected' : '' ?>><?= e(libellePersonnel($collegue)) ?></option>
                         <?php endforeach; ?>
@@ -38,9 +28,9 @@ $libelleEtat = function (string $etat): string {
                     <?= $erreurChamp('delegataire_id') ?>
                 </div>
                 <div class="champ">
-                    <label for="role_id"><?= e(t('droits.delegations.role_delegue')) ?> <span class="requis">*</span></label>
+                    <label for="role_id">Rôle délégué <span class="requis">*</span></label>
                     <select id="role_id" name="role_id">
-                        <option value=""><?= e(t('droits.delegations.choisir_role')) ?></option>
+                        <option value="">Choisir un rôle</option>
                         <?php foreach ($roles as $role): ?>
                             <option value="<?= (int) $role['id'] ?>"<?= $valeurs['role_id'] === (int) $role['id'] ? ' selected' : '' ?>><?= e($role['libelle']) ?></option>
                         <?php endforeach; ?>
@@ -48,37 +38,37 @@ $libelleEtat = function (string $etat): string {
                     <?= $erreurChamp('role_id') ?>
                 </div>
                 <div class="champ">
-                    <label for="date_debut"><?= e(t('droits.delegations.debut')) ?> <span class="requis">*</span></label>
+                    <label for="date_debut">Début <span class="requis">*</span></label>
                     <input type="datetime-local" id="date_debut" name="date_debut" value="<?= e($valeurs['date_debut']) ?>">
                     <?= $erreurChamp('date_debut') ?>
                 </div>
                 <div class="champ">
-                    <label for="date_fin"><?= e(t('droits.delegations.fin')) ?> <span class="requis">*</span></label>
+                    <label for="date_fin">Fin <span class="requis">*</span></label>
                     <input type="datetime-local" id="date_fin" name="date_fin" value="<?= e($valeurs['date_fin']) ?>">
                     <?= $erreurChamp('date_fin') ?>
                 </div>
             </div>
             <div class="actions-formulaire">
-                <button type="submit" class="bouton"><?= e(t('droits.delegations.creer')) ?></button>
+                <button type="submit" class="bouton">Créer la délégation</button>
             </div>
         </form>
     <?php endif; ?>
 </section>
 
 <section class="carte">
-    <h2><?= e(t('droits.delegations.donnees')) ?></h2>
+    <h2>Délégations que j'ai données</h2>
     <?php if (!$delegationsDonnees): ?>
-        <p><?= e(t('droits.delegations.aucune_donnee')) ?></p>
+        <p>Aucune délégation donnée.</p>
     <?php else: ?>
         <div class="tableau-defilant">
             <table>
                 <thead>
                     <tr>
-                        <th scope="col"><?= e(t('droits.colonne.collegue')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.role')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.periode')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.etat')) ?></th>
-                        <th scope="col"><span class="visuellement-cache"><?= e(t('droits.colonne.actions')) ?></span></th>
+                        <th scope="col">Collègue</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col">Période</th>
+                        <th scope="col">État</th>
+                        <th scope="col"><span class="visuellement-cache">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -86,14 +76,14 @@ $libelleEtat = function (string $etat): string {
                         <tr>
                             <td><?= e(trim($delegation['delegataire_prenom'] . ' ' . ($delegation['delegataire_nom_usage'] ?: $delegation['delegataire_nom']))) ?></td>
                             <td><?= e($delegation['role']) ?></td>
-                            <td><?= e(dateHeureFr($delegation['date_debut'])) ?><br><?= e(t('droits.delegations.jusqu_au')) ?> <?= e(dateHeureFr($delegation['date_fin'])) ?></td>
-                            <td><?= e($libelleEtat((string) $delegation['etat'])) ?></td>
+                            <td><?= e(dateHeureFr($delegation['date_debut'])) ?><br>au <?= e(dateHeureFr($delegation['date_fin'])) ?></td>
+                            <td><?= e($delegation['etat']) ?></td>
                             <td>
                                 <?php if ($delegation['est_actif']): ?>
                                     <form method="post" action="<?= e(lien('delegation-revoquer')) ?>">
                                         <?= champCsrf() ?>
                                         <input type="hidden" name="id" value="<?= (int) $delegation['id'] ?>">
-                                        <button type="submit" class="bouton bouton-secondaire"><?= e(t('droits.delegations.revoquer')) ?></button>
+                                        <button type="submit" class="bouton bouton-secondaire">Révoquer</button>
                                     </form>
                                 <?php endif; ?>
                             </td>
@@ -106,18 +96,18 @@ $libelleEtat = function (string $etat): string {
 </section>
 
 <section class="carte">
-    <h2><?= e(t('droits.delegations.recues')) ?></h2>
+    <h2>Délégations que j'ai reçues</h2>
     <?php if (!$delegationsRecues): ?>
-        <p><?= e(t('droits.delegations.aucune_recue')) ?></p>
+        <p>Aucune délégation reçue.</p>
     <?php else: ?>
         <div class="tableau-defilant">
             <table>
                 <thead>
                     <tr>
-                        <th scope="col"><?= e(t('droits.colonne.de_la_part_de')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.role')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.periode')) ?></th>
-                        <th scope="col"><?= e(t('droits.colonne.etat')) ?></th>
+                        <th scope="col">De la part de</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col">Période</th>
+                        <th scope="col">État</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -125,8 +115,8 @@ $libelleEtat = function (string $etat): string {
                         <tr>
                             <td><?= e(trim($delegation['donneur_prenom'] . ' ' . ($delegation['donneur_nom_usage'] ?: $delegation['donneur_nom']))) ?></td>
                             <td><?= e($delegation['role']) ?></td>
-                            <td><?= e(dateHeureFr($delegation['date_debut'])) ?><br><?= e(t('droits.delegations.jusqu_au')) ?> <?= e(dateHeureFr($delegation['date_fin'])) ?></td>
-                            <td><?= e($libelleEtat((string) $delegation['etat'])) ?></td>
+                            <td><?= e(dateHeureFr($delegation['date_debut'])) ?><br>au <?= e(dateHeureFr($delegation['date_fin'])) ?></td>
+                            <td><?= e($delegation['etat']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

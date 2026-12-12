@@ -22,28 +22,28 @@ function validerRapport(array $valeurs): array
     $erreurs = [];
 
     if ($valeurs['date_debut'] === '') {
-        $erreurs['date_debut'] = t('rapport.champ.date_debut_obligatoire');
+        $erreurs['date_debut'] = 'La date de début est obligatoire.';
     } elseif (!dateValide($valeurs['date_debut'])) {
-        $erreurs['date_debut'] = t('rapport.champ.date_debut_invalide');
+        $erreurs['date_debut'] = "La date de début n'est pas valide.";
     }
 
     if ($valeurs['date_fin'] === '') {
-        $erreurs['date_fin'] = t('rapport.champ.date_fin_obligatoire');
+        $erreurs['date_fin'] = 'La date de fin est obligatoire.';
     } elseif (!dateValide($valeurs['date_fin'])) {
-        $erreurs['date_fin'] = t('rapport.champ.date_fin_invalide');
+        $erreurs['date_fin'] = "La date de fin n'est pas valide.";
     }
 
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin'])
         && $valeurs['date_debut'] > $valeurs['date_fin']) {
-        $erreurs['date_fin'] = t('rapport.champ.date_fin_avant_debut');
+        $erreurs['date_fin'] = 'La date de fin doit être postérieure ou égale à la date de début.';
     }
 
     if ($valeurs['gabarit'] === '') {
-        $erreurs['gabarit'] = t('rapport.champ.gabarit_obligatoire');
+        $erreurs['gabarit'] = 'Choisissez un gabarit.';
     }
 
     if (!isset(FORMATS_EXPORT[$valeurs['format']])) {
-        $erreurs['format'] = t('rapport.champ.format_obligatoire');
+        $erreurs['format'] = "Choisissez un format d'export.";
     }
 
     return $erreurs;

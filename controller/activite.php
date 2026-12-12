@@ -71,21 +71,19 @@ function soumettreSelection(PDO $pdo): void
     }
 
     if (!$ids) {
-        flash('erreur', t('activite.flash.cochez_activite'));
+        flash('erreur', 'Cochez au moins une activité à soumettre.');
     } else {
         $gelees = compterBrouillonsGeles($pdo, $ids, moi()['id']);
         $nombre = soumettreActivites($pdo, $ids, moi()['id']);
         if ($gelees > 0) {
-            flash('erreur', t('activite.flash.brouillons_geles', ['%nombre%' => $gelees]));
+            flash('erreur', 'Brouillons non soumis car la période de leur campagne est gelée (campagne clôturée) : ' . $gelees . '.');
         }
         if ($nombre === 0) {
             if ($gelees === 0) {
-                flash('erreur', t('activite.flash.aucune_soumise'));
+                flash('erreur', "Aucune activité soumise : seuls vos brouillons peuvent l'être.");
             }
         } else {
-            flash('succes', $nombre === 1
-                ? t('activite.flash.une_soumise')
-                : t('activite.flash.plusieurs_soumises', ['%nombre%' => $nombre]));
+            flash('succes', $nombre === 1 ? '1 activité soumise.' : $nombre . ' activités soumises.');
         }
     }
 
@@ -151,42 +149,42 @@ function validerActivite(array $v, array $types, array $structures, array $colle
 
     $type = typeChoisi($types, $v['type_activite_id']);
     if ($type === null) {
-        $erreurs['type_activite_id'] = t('activite.erreur.type_obligatoire');
+        $erreurs['type_activite_id'] = "Choisissez un type d'activité dans le catalogue.";
     } elseif ($v['mode'] === 'collective' && empty($type['est_collectif'])) {
         $collectifs = array_column(array_filter($types, function (array $t): bool {
             return !empty($t['est_collectif']);
         }), 'libelle');
-        $erreurs['type_activite_id'] = t('activite.erreur.type_collectif', ['%types%' => implode(', ', $collectifs)]);
+        $erreurs['type_activite_id'] = 'Une activité collective doit être de l\'un de ces types : '
+            . implode(', ', $collectifs) . '.';
     }
     if ($v['titre'] === '') {
-        $erreurs['titre'] = t('activite.erreur.titre_obligatoire');
+        $erreurs['titre'] = 'Le titre est obligatoire.';
     } elseif (tropLong($v['titre'], 255)) {
-        $erreurs['titre'] = t('activite.erreur.titre_trop_long');
+        $erreurs['titre'] = 'Le titre ne doit pas dépasser 255 caractères.';
     }
     if ($v['date_activite'] === '') {
-        $erreurs['date_activite'] = t('activite.erreur.date_obligatoire');
+        $erreurs['date_activite'] = 'La date est obligatoire.';
     } elseif (!dateValide($v['date_activite'])) {
-        $erreurs['date_activite'] = t('activite.erreur.date_invalide');
+        $erreurs['date_activite'] = "La date n'est pas valide.";
     }
     if ($v['structure_id'] !== 0
         && !in_array($v['structure_id'], array_map('intval', array_column($structures, 'id')), true)) {
-        $erreurs['structure_id'] = t('activite.erreur.structure_inconnue');
+        $erreurs['structure_id'] = "Cette structure n'existe pas.";
     }
 
     // Seuls les champs du type sélectionné sont contrôlés : ceux des autres types sont ignorés.
     if ($type !== null) {
         foreach (CHAMPS_PAR_TYPE[$type['code']] ?? [] as $nom => $champ) {
             $valeur = $v['specifiques'][$nom] ?? '';
-            $libelleChamp = libelleChampType($type['code'], $nom, $champ);
             if ($champ['obligatoire'] && $valeur === '') {
-                $erreurs['specifique_' . $nom] = t('activite.erreur.champ_obligatoire', ['%champ%' => $libelleChamp]);
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » est obligatoire.';
             } elseif ($champ['format'] === 'nombre' && $valeur !== ''
                 && (!is_numeric($valeur) || (float) $valeur <= 0)) {
-                $erreurs['specifique_' . $nom] = t('activite.erreur.champ_nombre', ['%champ%' => $libelleChamp]);
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être un nombre positif.';
             } elseif ($champ['format'] === 'date' && $valeur !== '' && !dateValide($valeur)) {
-                $erreurs['specifique_' . $nom] = t('activite.erreur.champ_date', ['%champ%' => $libelleChamp]);
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » doit être une date valide.';
             } elseif (tropLong($valeur, 500)) {
-                $erreurs['specifique_' . $nom] = t('activite.erreur.champ_trop_long', ['%champ%' => $libelleChamp]);
+                $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » est trop long.';
             }
         }
     }
@@ -200,36 +198,25 @@ function validerActivite(array $v, array $types, array $structures, array $colle
 function validerParticipants(array $participants, array $collegues): array
 {
     if (!$participants) {
-        return ['participants' => t('activite.erreur.participant_manquant')];
+        return ['participants' => 'Une activité collective doit avoir au moins un co-participant.'];
     }
 
     $erreurs = [];
     $dejaVus = [];
     foreach ($participants as $i => $participant) {
-        $numero = t('activite.erreur.prefixe_participant', ['%numero%' => $i + 1]) . ' ';
+        $numero = 'Co-participant ' . ($i + 1) . ' : ';
         if (!estCollegue($collegues, $participant['personnel_id'])) {
-            $erreurs['participant_' . $i] = $numero . t('activite.erreur.participant_personne');
+            $erreurs['participant_' . $i] = $numero . 'sélectionnez un membre du personnel.';
         } elseif (in_array($participant['personnel_id'], $dejaVus, true)) {
-            $erreurs['participant_' . $i] = $numero . t('activite.erreur.participant_doublon');
+            $erreurs['participant_' . $i] = $numero . 'cette personne est déjà dans la liste.';
         } elseif ($participant['role'] === '') {
-            $erreurs['participant_' . $i] = $numero . t('activite.erreur.participant_role');
+            $erreurs['participant_' . $i] = $numero . 'le rôle est obligatoire.';
         } elseif (!in_array($participant['role'], ROLES_PARTICIPATION, true)) {
-            $erreurs['participant_' . $i] = $numero . t('activite.erreur.participant_role_liste');
+            $erreurs['participant_' . $i] = $numero . 'choisissez un rôle dans la liste.';
         }
         $dejaVus[] = $participant['personnel_id'];
     }
     return $erreurs;
-}
-
-/**
- * Libellé affichable d'un champ propre à un type du catalogue.
- * La clé de traduction manquante laisse le libellé français de la constante.
- */
-function libelleChampType(string $codeType, string $nomChamp, array $champ): string
-{
-    $cle = 'activite.champ.' . $codeType . '.' . $nomChamp;
-    $traduit = t($cle);
-    return $traduit === $cle ? $champ['libelle'] : $traduit;
 }
 
 /** La BDD n'a pas de colonnes pour les champs propres à un type : ils sont placés en tête de la description. */
@@ -318,8 +305,8 @@ function pageDeclarer(PDO $pdo): void
             ], $estCollective ? $valeurs['participants'] : [], nomComplet($utilisateur));
 
             flash('succes', $estCollective
-                ? t('activite.flash.declaree_collective')
-                : t('activite.flash.declaree'));
+                ? 'Activité déclarée. Les co-participants ont reçu une alerte pour confirmer leur participation.'
+                : 'Activité déclarée et ajoutée à votre dossier.');
             rediriger('activite', ['id' => $id]);
         }
     }
@@ -344,13 +331,13 @@ function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, arr
     $utilisateur = moi();
     $cible = doublonChoisi($doublons, $activiteId);
     if ($cible === null) {
-        return ['fusion' => t('activite.erreur.fusion_hors_liste')];
+        return ['fusion' => "Cette activité ne fait pas partie des doublons proposés : la fusion n'a pas été faite."];
     }
     if ($cible['participation_id'] !== null) {
-        return ['fusion' => t('activite.erreur.deja_participant')];
+        return ['fusion' => 'Vous participez déjà à cette activité : inutile de la déclarer une deuxième fois.'];
     }
     if (!in_array($role, ROLES_PARTICIPATION, true)) {
-        return ['fusion' => t('activite.erreur.role_fusion')];
+        return ['fusion' => 'Choisissez votre rôle dans cette activité.'];
     }
 
     $type = typeChoisi($types, $valeurs['type_activite_id']);
@@ -367,7 +354,8 @@ function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, arr
         return ['fusion' => $e->getMessage()];
     }
 
-    flash('succes', t('activite.flash.fusion'));
+    flash('succes', 'Votre déclaration a été fusionnée avec cette activité : vous en êtes maintenant co-participant(e), '
+        . "sans doublon. Vous pouvez annuler la fusion plus bas sur cette page.");
     rediriger('activite', ['id' => $activiteId]);
     return [];
 }
@@ -380,10 +368,11 @@ function annulerFusionDeclaration(PDO $pdo): void
     // Une période gelée lève une PeriodeGeleeException : index.php affiche alors le message du gel.
     $nouvelle = annulerFusion($pdo, idDepuis(post('fusion_id')), (int) $utilisateur['id'], nomComplet($utilisateur));
     if ($nouvelle === 0) {
-        flash('erreur', t('activite.erreur.fusion_introuvable'));
+        flash('erreur', "Cette fusion n'existe pas, ne vous concerne pas ou a déjà été annulée.");
         rediriger('activites');
     }
-    flash('succes', t('activite.flash.fusion_annulee'));
+    flash('succes', 'La fusion est annulée : votre déclaration est de nouveau une activité séparée (en brouillon), '
+        . 'avec les co-participants que vous aviez indiqués.');
     rediriger('activite', ['id' => $nouvelle]);
 }
 
@@ -400,7 +389,7 @@ function pageDetail(PDO $pdo): void
         if (!$utilisateur['acces_scientifique']) {
             erreur(403, messageContenuScientifiqueRefuse());
         }
-        erreur(404, t('activite.erreur.activite_introuvable'));
+        erreur(404, "Cette activité n'existe pas ou vous n'y avez pas accès.");
     }
 
     $estDeclarant = (int) $activite['personnel_id'] === (int) $utilisateur['id'];
@@ -432,20 +421,19 @@ function ajouterCoParticipant(PDO $pdo): void
     $id = idDepuis(post('activite_id'));
     $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], $utilisateur['structure_id']);
     if ($activite === null || (int) $activite['personnel_id'] !== (int) $utilisateur['id'] || !$activite['est_collective']) {
-        erreur(403, t('activite.erreur.ajout_reserve_declarant'));
+        erreur(403, "Seul le déclarant d'une activité collective peut ajouter un co-participant.");
     }
 
     $participant = ['personnel_id' => idDepuis(post('personnel_id')), 'role' => post('role')];
     $erreurs = validerParticipants([$participant], personnelsActifs($pdo, $utilisateur['id']));
     $existants = array_column(participantsDesActivites($pdo, [$id])[$id] ?? [], 'personnel_id');
     if (in_array($participant['personnel_id'], array_map('intval', $existants), true)) {
-        $erreurs[] = t('activite.erreur.personne_deja_participante');
+        $erreurs[] = 'Cette personne participe déjà à cette activité.';
     }
 
     if ($erreurs) {
-        $prefixe = t('activite.erreur.prefixe_participant', ['%numero%' => 1]) . ' ';
         foreach ($erreurs as $message) {
-            flash('erreur', str_replace($prefixe, '', $message));
+            flash('erreur', str_replace('Co-participant 1 : ', '', $message));
         }
     } else {
         $pdo->beginTransaction();
@@ -458,7 +446,7 @@ function ajouterCoParticipant(PDO $pdo): void
             nomComplet($utilisateur)
         );
         $pdo->commit();
-        flash('succes', t('activite.flash.participant_ajoute'));
+        flash('succes', 'Co-participant ajouté. Une alerte lui a été envoyée.');
     }
     rediriger('activite', ['id' => $id]);
 }
@@ -467,9 +455,9 @@ function retirerCoParticipant(PDO $pdo): void
 {
     exigerPost();
     if (retirerParticipant($pdo, idDepuis(post('participation_id')), moi()['id'])) {
-        flash('succes', t('activite.flash.participant_retire'));
+        flash('succes', 'Co-participant retiré.');
     } else {
-        flash('erreur', t('activite.erreur.retrait_impossible'));
+        flash('erreur', "Retrait impossible : seul le déclarant peut retirer un co-participant, et uniquement s'il n'a pas confirmé.");
     }
     rediriger('activite', ['id' => idDepuis(post('activite_id'))]);
 }

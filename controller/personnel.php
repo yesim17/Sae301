@@ -27,36 +27,37 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
     $erreurs = [];
 
     if ($v['nom'] === '') {
-        $erreurs['nom'] = t('personnel.erreurs.nom_obligatoire');
+        $erreurs['nom'] = 'Le nom est obligatoire.';
     } elseif (tropLong($v['nom'], 100)) {
-        $erreurs['nom'] = t('personnel.erreurs.nom_trop_long');
+        $erreurs['nom'] = 'Le nom ne doit pas dépasser 100 caractères.';
     }
     if ($v['prenom'] === '') {
-        $erreurs['prenom'] = t('personnel.erreurs.prenom_obligatoire');
+        $erreurs['prenom'] = 'Le prénom est obligatoire.';
     } elseif (tropLong($v['prenom'], 100)) {
-        $erreurs['prenom'] = t('personnel.erreurs.prenom_trop_long');
+        $erreurs['prenom'] = 'Le prénom ne doit pas dépasser 100 caractères.';
     }
     if (tropLong($v['nom_usage'], 100)) {
-        $erreurs['nom_usage'] = t('personnel.erreurs.nom_usage_trop_long');
+        $erreurs['nom_usage'] = "Le nom d'usage ne doit pas dépasser 100 caractères.";
     }
     if (!in_array($v['statut'], $statuts, true)) {
-        $erreurs['statut'] = t('personnel.erreurs.statut_obligatoire');
+        $erreurs['statut'] = 'Le statut est obligatoire.';
     }
     if ($v['structure_id'] !== 0
         && !in_array($v['structure_id'], array_map('intval', array_column($structures, 'id')), true)) {
-        $erreurs['structure_id'] = t('personnel.erreurs.structure_inconnue');
+        $erreurs['structure_id'] = "Cette structure n'existe pas.";
     }
 
     if (tropLong($v['identifiant_scientifique'], 100)) {
-        $erreurs['identifiant_scientifique'] = t('personnel.erreurs.identifiant_trop_long');
+        $erreurs['identifiant_scientifique'] = "L'identifiant ne doit pas dépasser 100 caractères.";
     } elseif ($v['identifiant_scientifique'] !== ''
         && identifiantDejaPris($pdo, $v['identifiant_scientifique'], $id)) {
-        $erreurs['identifiant_scientifique'] = t('personnel.erreurs.identifiant_pris');
+        $erreurs['identifiant_scientifique'] = 'Cet identifiant scientifique est déjà utilisé par un autre profil.';
     } elseif ($v['identifiant_scientifique'] === '' && $v['nom'] !== '' && $v['prenom'] !== '') {
         $homonymes = chercherHomonymes($pdo, $v['nom'], $v['nom_usage'], $v['prenom'], $id);
         if ($homonymes) {
             $noms = implode(', ', array_map('libellePersonnel', $homonymes));
-            $erreurs['identifiant_scientifique'] = t('personnel.erreurs.homonyme', ['%noms%' => $noms]);
+            $erreurs['identifiant_scientifique'] = 'Homonyme exact détecté (' . $noms
+                . ') : un identifiant scientifique distinctif est obligatoire.';
         }
     }
 
@@ -64,20 +65,19 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
     $quotite = $v['quotite'] ?? '';
     if ($quotite !== '') {
         if (!ctype_digit($quotite) || (int) $quotite > 100) {
-            $erreurs['quotite'] = t('personnel.erreurs.quotite_invalide');
+            $erreurs['quotite'] = 'La quotité doit être un nombre entier entre 0 et 100.';
         } else {
             $enCours = $id > 0 ? quotiteEnCours($pdo, $id) : null;
             $change = $enCours === null || (int) $enCours['quotite'] !== (int) $quotite;
             $dateEffet = $v['date_effet_quotite'] ?? '';
             if ($change && $dateEffet === '') {
-                $erreurs['date_effet_quotite'] = t('personnel.erreurs.date_effet_obligatoire');
+                $erreurs['date_effet_quotite'] = "La date d'effet est obligatoire quand la quotité change.";
             } elseif ($change && !dateValide($dateEffet)) {
-                $erreurs['date_effet_quotite'] = t('personnel.erreurs.date_effet_invalide');
+                $erreurs['date_effet_quotite'] = "La date d'effet n'est pas une date valide.";
             } elseif ($change && $enCours !== null && $dateEffet < $enCours['date_debut']) {
                 // Sinon la nouvelle période commencerait avant l'ancienne : l'historique serait incohérent.
-                $erreurs['date_effet_quotite'] = t('personnel.erreurs.date_effet_avant', [
-                    '%date%' => dateFr($enCours['date_debut']),
-                ]);
+                $erreurs['date_effet_quotite'] = "La date d'effet ne peut pas être avant le "
+                    . dateFr($enCours['date_debut']) . ', début de la quotité en cours.';
             }
         }
     }
@@ -98,7 +98,7 @@ function pageFormulairePersonnel(PDO $pdo): void
     if (get('id') !== '') {
         $profil = trouverPersonnel($pdo, $id);
         if ($profil === null) {
-            erreur(404, t('personnel.erreurs.profil_inexistant'));
+            erreur(404, "Ce profil n'existe pas.");
         }
         // Ouvrir le profil d'une autre personne, c'est consulter une donnée individuelle : on la trace.
         // (Un enregistrement est tracé à part, par le modèle, avec la valeur précédente.)
@@ -160,7 +160,7 @@ function pageFormulairePersonnel(PDO $pdo): void
                 }
             }
             if ($id === (int) moi()['id'] && !in_array($roleAdmin, $nouveauxRoles, true)) {
-                $erreurs['roles'] = t('personnel.erreurs.retirer_role_admin');
+                $erreurs['roles'] = "Vous ne pouvez pas retirer votre propre rôle d'administrateur.";
             }
             $rolesCoches = $nouveauxRoles;
         }
@@ -170,10 +170,10 @@ function pageFormulairePersonnel(PDO $pdo): void
                 // Sans droit sur les rôles, un nouveau profil reçoit le rôle de base PERSONNEL.
                 $rolesInitiaux = $gereRoles ? $nouveauxRoles : idsRolePersonnel($roles);
                 creerPersonnel($pdo, donneesProfil($valeurs), $rolesInitiaux);
-                flash('succes', t('personnel.flash.profil_cree'));
+                flash('succes', 'Profil créé.');
             } else {
                 modifierPersonnel($pdo, $id, donneesProfil($valeurs), $gereRoles ? $nouveauxRoles : null);
-                flash('succes', t('personnel.flash.profil_mis_a_jour'));
+                flash('succes', 'Profil mis à jour.');
             }
             rediriger('personnels');
         }
@@ -234,19 +234,18 @@ function changerActivation(PDO $pdo): void
 
     $profil = trouverPersonnel($pdo, idDepuis(post('id')));
     if ($profil === null) {
-        erreur(404, t('personnel.erreurs.profil_inexistant'));
+        erreur(404, "Ce profil n'existe pas.");
     }
 
     $activer = post('action') === 'reactiver';
     if (!$activer && (int) $profil['id'] === (int) moi()['id']) {
-        flash('erreur', t('personnel.flash.desactiver_soi'));
+        flash('erreur', 'Vous ne pouvez pas désactiver votre propre profil.');
         rediriger('personnels');
     }
 
     definirActivation($pdo, (int) $profil['id'], $activer);
-    flash('succes', t($activer ? 'personnel.flash.profil_reactive' : 'personnel.flash.profil_desactive', [
-        '%nom%' => nomComplet($profil),
-    ]));
+    flash('succes', 'Le profil de ' . nomComplet($profil) . ' a été '
+        . ($activer ? 'réactivé.' : 'désactivé. Son historique est conservé.'));
     rediriger('personnels');
 }
 
@@ -258,7 +257,7 @@ function ajouterRattachementDuProfil(PDO $pdo): void
     exigerPost();
     $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
     if ($profil === null) {
-        erreur(404, t('personnel.erreurs.profil_inexistant'));
+        erreur(404, "Ce profil n'existe pas.");
     }
     $id = (int) $profil['id'];
     $entiteId = idDepuis(post('entite_id'));
@@ -270,10 +269,7 @@ function ajouterRattachementDuProfil(PDO $pdo): void
         flash('erreur', implode(' ', $erreurs));
     } else {
         ajouterRattachement($pdo, $id, $entiteId, $dateDebut);
-        flash('succes', t('personnel.flash.rattachement_ajoute', [
-            '%nom%' => nomComplet($profil),
-            '%date%' => dateFr($dateDebut),
-        ]));
+        flash('succes', nomComplet($profil) . ' est rattaché(e) au groupe à partir du ' . dateFr($dateDebut) . '.');
     }
     rediriger('personnel-form', ['id' => $id]);
 }
@@ -284,7 +280,7 @@ function terminerRattachementDuProfil(PDO $pdo): void
     exigerPost();
     $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
     if ($profil === null) {
-        erreur(404, t('personnel.erreurs.profil_inexistant'));
+        erreur(404, "Ce profil n'existe pas.");
     }
     $id = (int) $profil['id'];
 
@@ -292,7 +288,7 @@ function terminerRattachementDuProfil(PDO $pdo): void
     if ($erreur !== null) {
         flash('erreur', $erreur);
     } else {
-        flash('succes', t('personnel.flash.rattachement_termine', ['%date%' => dateFr(post('date_fin'))]));
+        flash('succes', 'Le rattachement est terminé au ' . dateFr(post('date_fin')) . ". Il reste dans l'historique du profil.");
     }
     rediriger('personnel-form', ['id' => $id]);
 }
@@ -305,7 +301,7 @@ function ajouterResponsabiliteDuProfil(PDO $pdo): void
     exigerPost();
     $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
     if ($profil === null) {
-        erreur(404, t('personnel.erreurs.profil_inexistant'));
+        erreur(404, "Ce profil n'existe pas.");
     }
     $id = (int) $profil['id'];
     $entiteId = idDepuis(post('entite_id'));
@@ -317,11 +313,8 @@ function ajouterResponsabiliteDuProfil(PDO $pdo): void
         flash('erreur', implode(' ', $erreurs));
     } else {
         ajouterResponsabilite($pdo, $id, $entiteId, $fonction, $dateDebut);
-        flash('succes', t('personnel.flash.responsabilite_ajoutee', [
-            '%nom%' => nomComplet($profil),
-            '%fonction%' => t('organisation.fonction.' . $fonction),
-            '%date%' => dateFr($dateDebut),
-        ]));
+        flash('succes', nomComplet($profil) . ' reçoit la fonction « ' . FONCTIONS_GESTION[$fonction]
+            . ' » à partir du ' . dateFr($dateDebut) . ', avec le rôle Responsable sur ce périmètre.');
     }
     rediriger('personnel-form', ['id' => $id]);
 }
@@ -332,7 +325,7 @@ function terminerResponsabiliteDuProfil(PDO $pdo): void
     exigerPost();
     $profil = trouverPersonnel($pdo, idDepuis(post('personnel_id')));
     if ($profil === null) {
-        erreur(404, t('personnel.erreurs.profil_inexistant'));
+        erreur(404, "Ce profil n'existe pas.");
     }
     $id = (int) $profil['id'];
 
@@ -340,7 +333,8 @@ function terminerResponsabiliteDuProfil(PDO $pdo): void
     if ($erreur !== null) {
         flash('erreur', $erreur);
     } else {
-        flash('succes', t('personnel.flash.responsabilite_terminee', ['%date%' => dateFr(post('date_fin'))]));
+        flash('succes', 'Le mandat se termine le ' . dateFr(post('date_fin'))
+            . ". Il reste dans l'historique du profil, et le rôle Responsable est retiré après cette date.");
     }
     rediriger('personnel-form', ['id' => $id]);
 }

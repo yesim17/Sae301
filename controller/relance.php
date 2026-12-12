@@ -39,13 +39,13 @@ function envoyerRelances(PDO $pdo): void
     } elseif ($type === 'appels') {
         $envoyees = envoyerRappelsAppelsProjets($pdo, $moiId);
     } else {
-        erreur(400, t('relance.erreur_type'));
+        erreur(400, "Ce type de relance n'est pas valide.");
     }
 
     if ($envoyees > 0) {
-        flash('succes', t($envoyees > 1 ? 'relance.envoyees_pluriel' : 'relance.envoyee_unique', ['%nombre%' => $envoyees]));
+        flash('succes', $envoyees . ($envoyees > 1 ? ' relances envoyées.' : ' relance envoyée.'));
     } else {
-        flash('erreur', t('relance.aucune_envoyee'));
+        flash('erreur', "Aucune relance n'a été envoyée : il n'y a personne à relancer pour le moment.");
     }
     rediriger('relances');
 }
@@ -61,7 +61,7 @@ function enregistrerReglagesRelances(PDO $pdo): void
         rediriger('relances');
     }
     enregistrerReglagesRelance($pdo, $valeurs);
-    flash('succes', t('relance.reglages_enregistres'));
+    flash('succes', 'Réglages enregistrés.');
     rediriger('relances');
 }
 
@@ -86,7 +86,7 @@ function ajouterAppelProjets(PDO $pdo): void
         rediriger('relances');
     }
     creerAppelProjets($pdo, $titre, $dateRetour, $destinataires, (int) moi()['id']);
-    flash('succes', t('relance.appel_ajoute'));
+    flash('succes', "Appel à projets ajouté : les rappels partiront quand la date de retour approchera.");
     rediriger('relances');
 }
 
@@ -95,9 +95,9 @@ function retirerAppelProjetsPage(PDO $pdo): void
     exigerPost();
     $id = idDepuis(post('id'));
     if ($id > 0 && retirerAppelProjets($pdo, $id)) {
-        flash('succes', t('relance.appel_retire'));
+        flash('succes', "Appel à projets retiré : il n'enverra plus de rappel.");
     } else {
-        flash('erreur', t('relance.appel_inconnu'));
+        flash('erreur', "Cet appel à projets n'existe pas ou est déjà retiré.");
     }
     rediriger('relances');
 }

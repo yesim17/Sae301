@@ -16,7 +16,7 @@ const HASH_FACTICE = '$2y$12$4MzdeKPXTs18SJ5WkfW6Cu7SpgDA7w1VqkuiJDxLMRoo2qgk6Wv
  */
 function authentifierLocalement(PDO $pdo, string $identifiant, string $motDePasse): array
 {
-    $refus = ['id' => null, 'erreur' => t('auth.identifiants_incorrects')];
+    $refus = ['id' => null, 'erreur' => 'Identifiant ou mot de passe incorrect.'];
     // bcrypt s'arrête au caractère nul : « 1234\0abc » serait accepté comme « 1234 ».
     if (strpos($motDePasse, "\0") !== false) {
         return $refus;
@@ -32,7 +32,7 @@ function authentifierLocalement(PDO $pdo, string $identifiant, string $motDePass
     }
     // Un compte désactivé n'est signalé qu'après un mot de passe correct.
     if (!$compte['est_actif']) {
-        return ['id' => null, 'erreur' => t('auth.compte_desactive')];
+        return ['id' => null, 'erreur' => 'Ce compte a été désactivé.'];
     }
 
     // Les hachages créés par la migration SQL ($2a$) sont remplacés par l'algorithme actuel de PHP.
@@ -57,7 +57,7 @@ function pageConnexion(PDO $pdo): void
         $motDePasse = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
         if ($identifiant === '' || $motDePasse === '') {
-            $erreur = t('auth.champs_requis');
+            $erreur = 'Veuillez renseigner votre identifiant et votre mot de passe.';
         } else {
             $resultat = authentifierLocalement($pdo, $identifiant, $motDePasse);
             if ($resultat['id'] !== null) {

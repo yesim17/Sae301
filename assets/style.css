@@ -75,8 +75,6 @@ p { margin: 0 0 .5rem; }
     text-align: center;
 }
 .session { display: flex; align-items: center; gap: .75rem; font-size: .9rem; }
-/* Bouton de changement de langue (FR / EN) */
-.langue { display: flex; align-items: center; gap: .75rem; margin-left: auto; font-size: .9rem; }
 .bouton-lien {
     padding: 0;
     border: 0;

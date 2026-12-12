@@ -10,7 +10,7 @@
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
-    exit(t('relance.cli_http_refuse') . "\n");
+    exit("Ce script se lance en ligne de commande uniquement.\n");
 }
 
 date_default_timezone_set('Europe/Paris');
@@ -24,13 +24,10 @@ definirAuteurJournal(null);
 
 $resultat = lancerEnvoiAutomatique($pdo);
 if ($resultat === null) {
-    echo t('relance.cli_rien_a_envoyer') . "\n";
+    echo "Rien à envoyer : envoi automatique désactivé ou périodicité pas encore écoulée.\n";
     exit(0);
 }
 
-echo t('relance.cli_resume', [
-    '%date%' => date('Y-m-d H:i:s'),
-    '%inactivite%' => $resultat['inactivite'],
-    '%echeance%' => $resultat['echeance'],
-    '%appels%' => $resultat['appels_projets'],
-]) . "\n";
+echo date('Y-m-d H:i:s') . ' : ' . $resultat['inactivite'] . " relance(s) d'inactivité, "
+    . $resultat['echeance'] . " rappel(s) d'échéance, "
+    . $resultat['appels_projets'] . " rappel(s) d'appel à projets envoyés.\n";
