@@ -1,7 +1,7 @@
 <div class="titre-page">
-    <h1>Comparaison de périodes</h1>
+    <h1><?= e(t('comparaison.titre')) ?></h1>
 </div>
-<p class="aide">Comparez l'évolution des activités soumises entre deux campagnes, pour le niveau de l'organisation de votre choix (laboratoire, département ou groupe, avec tout ce qui est en dessous).</p>
+<p class="aide"><?= e(t('comparaison.aide')) ?></p>
 
 <?php foreach ($erreurs as $texte): ?>
     <div class="message message-erreur" role="alert"><?= e($texte) ?></div>
@@ -12,26 +12,26 @@
 
 <?php if (!$campagnes): ?>
     <div class="carte vide" role="status">
-        <p><strong>Aucune campagne n'existe pour le moment.</strong></p>
+        <p><strong><?= e(t('comparaison.aucune_campagne')) ?></strong></p>
     </div>
 <?php else: ?>
     <form class="carte" method="get" action="index.php">
         <input type="hidden" name="page" value="comparaison">
         <div class="grille-champs">
             <div class="champ">
-                <label for="entite">Niveau comparé <span class="requis">*</span></label>
+                <label for="entite"><?= e(t('comparaison.niveau')) ?> <span class="requis">*</span></label>
                 <select id="entite" name="entite" required>
                     <?php foreach ($entites as $choix): ?>
                         <option value="<?= (int) $choix['id'] ?>"<?= $idEntite === (int) $choix['id'] ? ' selected' : '' ?>>
-                            <?= e(TYPES_ENTITE[$choix['type_entite']] . ' : ' . $choix['nom']) ?>
+                            <?= e(t('comparaison.option_entite', ['%type%' => t('tableau.type.' . $choix['type_entite']), '%nom%' => $choix['nom']])) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="champ">
-                <label for="a">Période A <span class="requis">*</span></label>
+                <label for="a"><?= e(t('comparaison.periode_a')) ?> <span class="requis">*</span></label>
                 <select id="a" name="a" required>
-                    <option value="">-- Choisir une campagne --</option>
+                    <option value=""><?= e(t('comparaison.choisir_campagne')) ?></option>
                     <?php foreach ($campagnes as $campagne): ?>
                         <option value="<?= (int) $campagne['id'] ?>"<?= $idA === (int) $campagne['id'] ? ' selected' : '' ?>>
                             <?= e($campagne['titre']) ?> (<?= e(dateFr($campagne['date_debut'])) ?> → <?= e(dateFr($campagne['date_fin'])) ?>)
@@ -40,9 +40,9 @@
                 </select>
             </div>
             <div class="champ">
-                <label for="b">Période B <span class="requis">*</span></label>
+                <label for="b"><?= e(t('comparaison.periode_b')) ?> <span class="requis">*</span></label>
                 <select id="b" name="b" required>
-                    <option value="">-- Choisir une campagne --</option>
+                    <option value=""><?= e(t('comparaison.choisir_campagne')) ?></option>
                     <?php foreach ($campagnes as $campagne): ?>
                         <option value="<?= (int) $campagne['id'] ?>"<?= $idB === (int) $campagne['id'] ? ' selected' : '' ?>>
                             <?= e($campagne['titre']) ?> (<?= e(dateFr($campagne['date_debut'])) ?> → <?= e(dateFr($campagne['date_fin'])) ?>)
@@ -52,27 +52,32 @@
             </div>
         </div>
         <div class="actions-formulaire">
-            <button type="submit" class="bouton" name="comparer" value="1">Comparer</button>
+            <button type="submit" class="bouton" name="comparer" value="1"><?= e(t('comparaison.comparer')) ?></button>
         </div>
     </form>
 <?php endif; ?>
 
 <?php if ($insuffisant): ?>
     <div class="carte vide" role="status">
-        <p><strong>Données insuffisantes</strong> pour comparer ces deux périodes.</p>
+        <p><strong><?= e(t('comparaison.insuffisant_titre')) ?></strong> <?= e(t('comparaison.insuffisant_texte')) ?></p>
     </div>
 <?php elseif ($resultat !== null): ?>
     <?php $opts = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT; ?>
     <section class="carte">
-        <h2>Activités par type d'activité</h2>
+        <h2><?= e(t('comparaison.graphique_titre')) ?></h2>
         <p class="aide">
-            <?= e(TYPES_ENTITE[$resultat['entite']['type_entite']]) ?> : <?= e($resultat['entite']['nom']) ?>.
-            <?= e($resultat['a']['titre']) ?> : <?= (int) $resultat['total_a'] ?> activité(s) —
-            <?= e($resultat['b']['titre']) ?> : <?= (int) $resultat['total_b'] ?> activité(s)
+            <?= e(t('comparaison.resume', [
+                '%type%' => t('tableau.type.' . $resultat['entite']['type_entite']),
+                '%entite%' => $resultat['entite']['nom'],
+                '%titre_a%' => $resultat['a']['titre'],
+                '%total_a%' => (int) $resultat['total_a'],
+                '%titre_b%' => $resultat['b']['titre'],
+                '%total_b%' => (int) $resultat['total_b'],
+            ])) ?>
         </p>
         <canvas id="graphique" height="110"></canvas>
         <div class="actions-formulaire">
-            <button type="button" class="bouton" id="export-png">Exporter en PNG</button>
+            <button type="button" class="bouton" id="export-png"><?= e(t('comparaison.exporter_png')) ?></button>
         </div>
     </section>
 
@@ -83,6 +88,11 @@
         const serieB = <?= json_encode($resultat['serie_b'], $opts) ?>;
         const nomA = <?= json_encode($resultat['a']['titre'], $opts) ?>;
         const nomB = <?= json_encode($resultat['b']['titre'], $opts) ?>;
+        const texteCouleurPleine = <?= json_encode(t('comparaison.legende_pleine'), $opts) ?>;
+        const texteCouleurClaire = <?= json_encode(t('comparaison.legende_claire'), $opts) ?>;
+        const texteAxeX = <?= json_encode(t('comparaison.axe_x'), $opts) ?>;
+        const texteAxeY = <?= json_encode(t('comparaison.axe_y'), $opts) ?>;
+        const nomFichier = <?= json_encode(t('comparaison.nom_fichier'), $opts) ?>;
 
         // Une couleur par type d'activité : la période A en couleur pleine, la B en version claire
         const palette = ['#1c5fb4', '#e69a00', '#2ec27e', '#c01c28', '#813d9c', '#865e3c', '#26a269', '#e01b24'];
@@ -110,8 +120,8 @@
                             // Légende : A = plein, B = clair (les couleurs identifient les types)
                             generateLabels: function (c) {
                                 return [
-                                    { text: nomA + ' (couleur pleine)', fillStyle: '#555', strokeStyle: '#555', lineWidth: 0, datasetIndex: 0 },
-                                    { text: nomB + ' (couleur claire)', fillStyle: '#bbb', strokeStyle: '#555', lineWidth: 1, datasetIndex: 1 }
+                                    { text: nomA + ' ' + texteCouleurPleine, fillStyle: '#555', strokeStyle: '#555', lineWidth: 0, datasetIndex: 0 },
+                                    { text: nomB + ' ' + texteCouleurClaire, fillStyle: '#bbb', strokeStyle: '#555', lineWidth: 1, datasetIndex: 1 }
                                 ];
                             }
                         },
@@ -119,8 +129,8 @@
                     }
                 },
                 scales: {
-                    x: { title: { display: true, text: "Type d'activité" } },
-                    y: { beginAtZero: true, max: Math.max(...serieA, ...serieB) + 1, ticks: { precision: 0 }, title: { display: true, text: "Nombre d'activités" } }
+                    x: { title: { display: true, text: texteAxeX } },
+                    y: { beginAtZero: true, max: Math.max(...serieA, ...serieB) + 1, ticks: { precision: 0 }, title: { display: true, text: texteAxeY } }
                 }
             },
             plugins: [{
@@ -139,7 +149,7 @@
         document.getElementById('export-png').addEventListener('click', function () {
             const lien = document.createElement('a');
             lien.href = graphique.toBase64Image('image/png', 1);
-            lien.download = 'comparaison_periodes.png';
+            lien.download = nomFichier;
             lien.click();
         });
     </script>

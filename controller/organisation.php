@@ -21,7 +21,10 @@ function pageOrganisation(PDO $pdo): void
         if (!$erreurs) {
             $parent = $valeurs['parent_id'] !== 0 ? $valeurs['parent_id'] : null;
             creerEntite($pdo, $valeurs['nom'], $valeurs['type_entite'], $parent);
-            flash('succes', TYPES_ENTITE[$valeurs['type_entite']] . ' « ' . trim($valeurs['nom']) . ' » ajouté.');
+            flash('succes', t('organisation.flash.ajout', [
+                '%type%' => t('organisation.type.' . $valeurs['type_entite']),
+                '%nom%' => trim($valeurs['nom']),
+            ]));
             rediriger('organisation');
         }
     }

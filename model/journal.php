@@ -231,10 +231,10 @@ function differencesJournal(?array $avant, ?array $apres): array
 function texteValeurJournal($valeur, int $longueurMax = 80): string
 {
     if ($valeur === null) {
-        return '(vide)';
+        return t('journal.valeur_vide');
     }
     if (is_bool($valeur)) {
-        return $valeur ? 'oui' : 'non';
+        return $valeur ? t('journal.oui') : t('journal.non');
     }
     if (is_array($valeur)) {
         $valeur = json_encode($valeur, JSON_UNESCAPED_UNICODE);

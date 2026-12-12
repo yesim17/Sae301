@@ -24,8 +24,7 @@ function pageComparaison(PDO $pdo): void
     // et elle porte sur un niveau de leur périmètre : laboratoire, département ou groupe.
     $perimetre = perimetreResponsable($pdo, (int) moi()['id']);
     if (!$perimetre) {
-        erreur(403, "Accès refusé : la comparaison de périodes est réservée aux personnes qui ont une responsabilité en cours "
-            . "(direction ou responsabilité d'un laboratoire, d'un département ou d'un groupe).");
+        erreur(403, t('comparaison.reserve_responsables'));
     }
     $entites = entitesDuPerimetre($pdo, $perimetre);
     $toutesEntites = $pdo->query('SELECT id, nom, type_entite, parent_id FROM entite')->fetchAll();
@@ -34,7 +33,7 @@ function pageComparaison(PDO $pdo): void
         $idEntite = (int) $entites[0]['id'];
     }
     if (!in_array($idEntite, $perimetre, true)) {
-        erreur(403, "Accès refusé : vous n'êtes pas responsable de ce périmètre.");
+        erreur(403, t('tableau.hors_perimetre'));
     }
     $entite = null;
     foreach ($entites as $choix) {
@@ -57,18 +56,18 @@ function pageComparaison(PDO $pdo): void
 
     if ($soumis) {
         if (!isset($parId[$idA]) || !isset($parId[$idB])) {
-            $erreurs[] = 'Choisissez deux campagnes à comparer.';
+            $erreurs[] = t('comparaison.erreur_campagnes');
         } else {
             $a = $parId[$idA];
             $b = $parId[$idB];
 
             if ($idA === $idB || ($a['date_debut'] === $b['date_debut'] && $a['date_fin'] === $b['date_fin'])) {
-                $erreurs[] = 'Les deux périodes sont identiques : choisissez deux périodes différentes.';
+                $erreurs[] = t('comparaison.erreur_identiques');
             } else {
                 $dureeA = dureeEnJours($a);
                 $dureeB = dureeEnJours($b);
                 if ($dureeA !== $dureeB) {
-                    $alertes[] = "Attention : les deux campagnes n'ont pas la même durée ($dureeA jours contre $dureeB jours). La comparaison peut être biaisée.";
+                    $alertes[] = t('comparaison.alerte_duree', ['%duree_a%' => $dureeA, '%duree_b%' => $dureeB]);
                 }
 
                 $parTypeA = regrouperParType(agregerActivitesParTypePerimetre($pdo, $entiteIds, $a['date_debut'], $a['date_fin']));
