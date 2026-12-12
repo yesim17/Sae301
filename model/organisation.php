@@ -94,13 +94,13 @@ function validerEntite(PDO $pdo, array $v): array
 {
     $erreurs = [];
     if (trim($v['nom']) === '') {
-        $erreurs['nom'] = t('organisation.erreurs.nom_obligatoire');
+        $erreurs['nom'] = 'Le nom est obligatoire.';
     } elseif (tropLong($v['nom'], LONGUEUR_MAX_NOM_ENTITE)) {
-        $erreurs['nom'] = t('organisation.erreurs.nom_trop_long', ['%maximum%' => LONGUEUR_MAX_NOM_ENTITE]);
+        $erreurs['nom'] = 'Le nom ne doit pas dépasser ' . LONGUEUR_MAX_NOM_ENTITE . ' caractères.';
     }
 
     if (!array_key_exists($v['type_entite'], TYPES_ENTITE)) {
-        $erreurs['type_entite'] = t('organisation.erreurs.type_obligatoire');
+        $erreurs['type_entite'] = 'Choisissez un type : laboratoire, département ou groupe.';
         return $erreurs;
     }
 
@@ -109,20 +109,20 @@ function validerEntite(PDO $pdo, array $v): array
         // Il n'y a qu'un laboratoire : c'est le sommet de l'organisation.
         $nombre = (int) $pdo->query("SELECT COUNT(*) FROM entite WHERE type_entite = 'LABORATOIRE'")->fetchColumn();
         if ($nombre > 0) {
-            $erreurs['type_entite'] = t('organisation.erreurs.laboratoire_existe');
+            $erreurs['type_entite'] = 'Le laboratoire existe déjà : ajoutez un département ou un groupe.';
         } elseif ($v['parent_id'] !== 0) {
-            $erreurs['parent_id'] = t('organisation.erreurs.laboratoire_sans_parent');
+            $erreurs['parent_id'] = "Le laboratoire n'a pas d'entité parente.";
         }
         return $erreurs;
     }
 
     $parent = $v['parent_id'] !== 0 ? trouverEntite($pdo, $v['parent_id']) : null;
     if ($parent === null) {
-        $erreurs['parent_id'] = t('organisation.erreurs.parent_obligatoire');
+        $erreurs['parent_id'] = 'Choisissez l\'entité parente.';
     } elseif ($parent['type_entite'] !== $parentAttendu || !$parent['est_actif']) {
         $erreurs['parent_id'] = $v['type_entite'] === 'DEPARTEMENT'
-            ? t('organisation.erreurs.departement_sous_laboratoire')
-            : t('organisation.erreurs.groupe_sous_departement');
+            ? 'Un département se place directement sous le laboratoire.'
+            : 'Un groupe se place sous un département.';
     }
     return $erreurs;
 }
@@ -175,9 +175,9 @@ function validerRattachement(PDO $pdo, int $personnelId, int $entiteId, string $
     $erreurs = [];
     $entite = $entiteId > 0 ? trouverEntite($pdo, $entiteId) : null;
     if ($entite === null) {
-        $erreurs['entite_id'] = t('organisation.erreurs.groupe_obligatoire');
+        $erreurs['entite_id'] = 'Choisissez le groupe de rattachement.';
     } elseif ($entite['type_entite'] !== 'GROUPE' || !$entite['est_actif']) {
-        $erreurs['entite_id'] = t('organisation.erreurs.groupe_actif');
+        $erreurs['entite_id'] = 'Un personnel se rattache à un groupe actif.';
     } else {
         // Plusieurs groupes en même temps, oui ; deux fois le même groupe en même temps, non.
         $requete = $pdo->prepare(
@@ -186,14 +186,14 @@ function validerRattachement(PDO $pdo, int $personnelId, int $entiteId, string $
         );
         $requete->execute(['personnel' => $personnelId, 'entite' => $entiteId]);
         if ((int) $requete->fetchColumn() > 0) {
-            $erreurs['entite_id'] = t('organisation.erreurs.deja_rattache');
+            $erreurs['entite_id'] = 'Ce personnel est déjà rattaché à ce groupe.';
         }
     }
 
     if ($dateDebut === '') {
-        $erreurs['date_debut'] = t('organisation.erreurs.date_debut_obligatoire');
+        $erreurs['date_debut'] = 'La date de début est obligatoire.';
     } elseif (!dateValide($dateDebut)) {
-        $erreurs['date_debut'] = t('organisation.erreurs.date_debut_invalide');
+        $erreurs['date_debut'] = "La date de début n'est pas une date valide.";
     }
     return $erreurs;
 }
@@ -221,16 +221,16 @@ function terminerRattachement(PDO $pdo, int $rattachementId, int $personnelId, s
 {
     $avant = ligneJournal($pdo, 'personnel_rattachement', ['id' => $rattachementId]);
     if ($avant === null || (int) $avant['personnel_id'] !== $personnelId) {
-        return t('organisation.erreurs.rattachement_inexistant');
+        return "Ce rattachement n'existe pas pour ce profil.";
     }
     if ($avant['date_fin'] !== null) {
-        return t('organisation.erreurs.rattachement_termine');
+        return 'Ce rattachement est déjà terminé.';
     }
     if ($dateFin === '' || !dateValide($dateFin)) {
-        return t('organisation.erreurs.date_fin_invalide');
+        return 'La date de fin est obligatoire et doit être une date valide.';
     }
     if ($dateFin < $avant['date_debut']) {
-        return t('organisation.erreurs.fin_avant_rattachement', ['%date%' => dateFr($avant['date_debut'])]);
+        return 'La date de fin ne peut pas être avant le ' . dateFr($avant['date_debut']) . ', début du rattachement.';
     }
 
     $requete = $pdo->prepare('UPDATE personnel_rattachement SET date_fin = :fin WHERE id = :id');
@@ -263,27 +263,18 @@ function entitesPourResponsabilite(array $arbre): array
     $liste = [];
     foreach ($arbre as $laboratoire) {
         if ($laboratoire['est_actif']) {
-            $laboratoire['libelle'] = t('organisation.entite_format', [
-                '%type%' => t('organisation.type.LABORATOIRE'),
-                '%nom%' => $laboratoire['nom'],
-            ]);
+            $laboratoire['libelle'] = 'Laboratoire : ' . $laboratoire['nom'];
             $liste[] = $laboratoire;
         }
         foreach ($laboratoire['enfants'] as $departement) {
             if (!$departement['est_actif']) {
                 continue;
             }
-            $departement['libelle'] = t('organisation.entite_format', [
-                '%type%' => t('organisation.type.DEPARTEMENT'),
-                '%nom%' => $departement['nom'],
-            ]);
+            $departement['libelle'] = 'Département : ' . $departement['nom'];
             $liste[] = $departement;
             foreach ($departement['enfants'] as $groupe) {
                 if ($groupe['est_actif']) {
-                    $groupe['libelle'] = t('organisation.entite_format', [
-                        '%type%' => t('organisation.type.GROUPE'),
-                        '%nom%' => $departement['nom'] . ' › ' . $groupe['nom'],
-                    ]);
+                    $groupe['libelle'] = 'Groupe : ' . $departement['nom'] . ' › ' . $groupe['nom'];
                     $liste[] = $groupe;
                 }
             }
@@ -347,9 +338,9 @@ function validerResponsabilite(PDO $pdo, int $personnelId, int $entiteId, string
     $erreurs = [];
     $entite = $entiteId > 0 ? trouverEntite($pdo, $entiteId) : null;
     if ($entite === null) {
-        $erreurs['entite_id'] = t('organisation.erreurs.entite_obligatoire');
+        $erreurs['entite_id'] = "Choisissez l'entité : le laboratoire, un département ou un groupe.";
     } elseif (!$entite['est_actif']) {
-        $erreurs['entite_id'] = t('organisation.erreurs.entite_inactive');
+        $erreurs['entite_id'] = 'On ne peut pas confier une responsabilité sur une entité inactive.';
     } else {
         // Deux fonctions différentes sur deux entités, oui ; deux mandats en cours sur la même entité, non.
         $requete = $pdo->prepare(
@@ -358,18 +349,18 @@ function validerResponsabilite(PDO $pdo, int $personnelId, int $entiteId, string
         );
         $requete->execute(['personnel' => $personnelId, 'entite' => $entiteId]);
         if ((int) $requete->fetchColumn() > 0) {
-            $erreurs['entite_id'] = t('organisation.erreurs.responsabilite_en_cours');
+            $erreurs['entite_id'] = 'Ce personnel a déjà une responsabilité en cours sur cette entité.';
         }
     }
 
     if (!array_key_exists($fonction, FONCTIONS_GESTION)) {
-        $erreurs['fonction'] = t('organisation.erreurs.fonction_obligatoire');
+        $erreurs['fonction'] = 'Choisissez la fonction : direction, direction adjointe, responsable ou co-responsable.';
     }
 
     if ($dateDebut === '') {
-        $erreurs['date_debut'] = t('organisation.erreurs.debut_mandat_obligatoire');
+        $erreurs['date_debut'] = 'La date de début du mandat est obligatoire.';
     } elseif (!dateValide($dateDebut)) {
-        $erreurs['date_debut'] = t('organisation.erreurs.date_debut_invalide');
+        $erreurs['date_debut'] = "La date de début n'est pas une date valide.";
     }
     return $erreurs;
 }
@@ -398,16 +389,16 @@ function terminerResponsabilite(PDO $pdo, int $responsabiliteId, int $personnelI
 {
     $avant = ligneJournal($pdo, 'responsabilite', ['id' => $responsabiliteId]);
     if ($avant === null || (int) $avant['personnel_id'] !== $personnelId) {
-        return t('organisation.erreurs.responsabilite_inexistante');
+        return "Cette responsabilité n'existe pas pour ce profil.";
     }
     if ($avant['date_fin'] !== null) {
-        return t('organisation.erreurs.mandat_termine');
+        return 'Ce mandat est déjà terminé.';
     }
     if ($dateFin === '' || !dateValide($dateFin)) {
-        return t('organisation.erreurs.date_fin_mandat_invalide');
+        return 'La date de fin du mandat est obligatoire et doit être une date valide.';
     }
     if ($dateFin < $avant['date_debut']) {
-        return t('organisation.erreurs.fin_avant_mandat', ['%date%' => dateFr($avant['date_debut'])]);
+        return 'La date de fin ne peut pas être avant le ' . dateFr($avant['date_debut']) . ', début du mandat.';
     }
 
     $requete = $pdo->prepare('UPDATE responsabilite SET date_fin = :fin WHERE id = :id');

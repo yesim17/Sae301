@@ -47,11 +47,9 @@ function campagneGelantLaPeriode(PDO $pdo, string $date, int $personnelId): ?arr
 
 function messagePeriodeGelee(array $campagne): string
 {
-    return t('campagne.gel.message', [
-        '%campagne%' => $campagne['titre'],
-        '%debut%' => dateFr($campagne['date_debut']),
-        '%fin%' => dateFr($campagne['date_fin']),
-    ]);
+    return 'La période de la campagne « ' . $campagne['titre'] . ' » (du ' . dateFr($campagne['date_debut'])
+        . ' au ' . dateFr($campagne['date_fin']) . ') est gelée : aucune modification n\'est possible. '
+        . 'Seul un administrateur fonctionnel peut la rouvrir.';
 }
 
 /** Refuse l'écriture (exception) si la date est gelée pour cette personne. */
@@ -127,7 +125,7 @@ function reouverturesActives(PDO $pdo): array
     );
     $parCampagne = [];
     foreach ($requete as $ligne) {
-        $ligne['cible_libelle'] = $ligne['personnel_cible_id'] === null ? t('campagne.tout_le_monde') : libellePersonnel($ligne);
+        $ligne['cible_libelle'] = $ligne['personnel_cible_id'] === null ? 'Tout le monde' : libellePersonnel($ligne);
         $parCampagne[(int) $ligne['campagne_id']][] = $ligne;
     }
     return $parCampagne;
@@ -153,7 +151,7 @@ function historiqueReouvertures(PDO $pdo, int $limite = 50): array
     $requete->execute();
     $lignes = $requete->fetchAll();
     foreach ($lignes as &$ligne) {
-        $ligne['cible_libelle'] = $ligne['personnel_cible_id'] === null ? t('campagne.tout_le_monde') : libellePersonnel([
+        $ligne['cible_libelle'] = $ligne['personnel_cible_id'] === null ? 'Tout le monde' : libellePersonnel([
             'prenom' => $ligne['cible_prenom'], 'nom' => $ligne['cible_nom'],
             'nom_usage' => $ligne['cible_nom_usage'], 'identifiant_scientifique' => $ligne['cible_identifiant'],
         ]);
@@ -171,10 +169,10 @@ function historiqueReouvertures(PDO $pdo, int $limite = 50): array
 function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $motif, int $parId): ?string
 {
     if (trim($motif) === '') {
-        return t('campagne.gel.motif_obligatoire');
+        return 'Le motif est obligatoire : il est conservé dans le journal.';
     }
     if (tropLong($motif, LONGUEUR_MAX_MOTIF_REOUVERTURE)) {
-        return t('campagne.gel.motif_trop_long', ['%maximum%' => LONGUEUR_MAX_MOTIF_REOUVERTURE]);
+        return 'Le motif ne doit pas dépasser ' . LONGUEUR_MAX_MOTIF_REOUVERTURE . ' caractères.';
     }
 
     $requete = $pdo->prepare('SELECT id, est_actif, date_fin FROM campagne WHERE id = :id');
@@ -182,17 +180,17 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
     $campagne = $requete->fetch();
     $requete->closeCursor();
     if (!$campagne) {
-        return t('campagne.gel.campagne_inconnue');
+        return "Cette campagne n'existe pas.";
     }
     if (!campagneGelee($campagne)) {
-        return t('campagne.gel.pas_gelee');
+        return "Cette campagne n'est pas gelée : il n'y a rien à rouvrir.";
     }
 
     if ($cibleId !== null) {
         $requete = $pdo->prepare('SELECT COUNT(*) FROM personnel WHERE id = :id AND est_actif = TRUE');
         $requete->execute(['id' => $cibleId]);
         if ((int) $requete->fetchColumn() === 0) {
-            return t('campagne.gel.personne_inconnue');
+            return "Cette personne n'existe pas ou son profil est désactivé.";
         }
     }
 
@@ -200,10 +198,10 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
     $requete->execute(['id' => $campagneId]);
     foreach ($requete->fetchAll(PDO::FETCH_COLUMN) as $existante) {
         if ($existante === null) {
-            return t('campagne.gel.deja_tous');
+            return 'Cette campagne est déjà rouverte pour tout le monde.';
         }
         if ($cibleId !== null && (int) $existante === $cibleId) {
-            return t('campagne.gel.deja_personne');
+            return 'Cette campagne est déjà rouverte pour cette personne.';
         }
     }
 

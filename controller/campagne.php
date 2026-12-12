@@ -8,35 +8,35 @@ function validerCampagne(array $v, PDO $pdo): array
 
     // Erreurs sur le titre
     if ($v['titre'] === '') {
-        $erreurs['titre'] = t('campagne.erreur.titre_vide');
+        $erreurs['titre'] = "Le champ 'Titre' est vide. Veuillez saisir un nom explicite pour identifier cette campagne.";
     } elseif (tropLong($v['titre'], 255)) {
-        $erreurs['titre'] = t('campagne.erreur.titre_long');
+        $erreurs['titre'] = "Le titre saisi est trop long. Il doit contenir au maximum 255 caractères.";
     }
 
     // Erreurs sur la période et la nature
     if ($v['periode_reference'] === '') {
-        $erreurs['periode_reference'] = t('campagne.erreur.periode_vide');
+        $erreurs['periode_reference'] = "Veuillez indiquer une période de référence (par exemple : '2026-2027' ou 'S1').";
     }
     if ($v['nature'] === '') {
-        $erreurs['nature'] = t('campagne.erreur.nature_vide');
+        $erreurs['nature'] = "Veuillez sélectionner la nature de la campagne dans la liste déroulante.";
     }
 
     // Erreurs d'oubli sur les dates
     if (!dateValide($v['date_debut'])) {
-        $erreurs['date_debut'] = t('campagne.erreur.date_debut');
+        $erreurs['date_debut'] = "La date d'ouverture de la campagne doit obligatoirement être renseignée.";
     }
     if (!dateValide($v['date_fin'])) {
-        $erreurs['date_fin'] = t('campagne.erreur.date_fin');
+        $erreurs['date_fin'] = "La date de clôture de la campagne doit obligatoirement être renseignée.";
     }
 
     // Règle US : La clôture antérieure à l'ouverture est refusée
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin']) && $v['date_fin'] < $v['date_debut']) {
-        $erreurs['date_fin'] = t('campagne.erreur.date_ordre');
+        $erreurs['date_fin'] = "Erreur de paramétrage : la date de clôture de la campagne doit être postérieure ou égale à sa date d'ouverture.";
     }
 
     // Règle US : Chevauchement bloqué pour une même nature
     if (empty($erreurs) && verifierChevauchementCampagne($pdo, $v['nature'], $v['date_debut'], $v['date_fin'])) {
-        $erreurs['nature'] = t('campagne.erreur.chevauchement', ['%nature%' => $v['nature']]);
+        $erreurs['nature'] = "Conflit de dates : une campagne de nature « {$v['nature']} » est déjà programmée sur cette même période. Le chevauchement est interdit pour des natures identiques.";
     }
 
     return $erreurs;
@@ -69,11 +69,11 @@ function pageCampagnes(PDO $pdo): void
                 $valeurs['date_fin'],
                 moi()['id']
             );
-            flash('succes', t('campagne.flash.creee', ['%titre%' => $valeurs['titre']]));
+            flash('succes', 'Succès : La campagne « ' . $valeurs['titre'] . ' » a été créée et enregistrée dans le système.');
             rediriger('campagnes');
         } else {
             // Message global plus clair en haut de page
-            flash('erreur', t('campagne.flash.echec'));
+            flash('erreur', 'L\'enregistrement a échoué. Veuillez vérifier les indications en rouge sous les champs du formulaire.');
         }
     }
 
@@ -92,9 +92,9 @@ function cloturerCampagne(PDO $pdo): void
 {
     exigerPost();
     if (fermerCampagne($pdo, idDepuis(post('campagne_id')))) {
-        flash('succes', t('campagne.flash.cloturee'));
+        flash('succes', 'La campagne a été clôturée.');
     } else {
-        flash('erreur', t('campagne.flash.introuvable'));
+        flash('erreur', 'Cette campagne est introuvable ou déjà clôturée.');
     }
     rediriger('campagnes');
 }
@@ -107,15 +107,15 @@ function rouvrirCampagne(PDO $pdo): void
     $cible = post('personnel_cible_id');
     $cibleId = $cible === '' ? null : idDepuis($cible);
     if ($cible !== '' && $cibleId === 0) {
-        flash('erreur', t('campagne.flash.personne_invalide'));
+        flash('erreur', "Cette personne n'est pas valide.");
         rediriger('campagnes');
     }
 
     $erreur = rouvrirCampagneGelee($pdo, idDepuis(post('campagne_id')), $cibleId, post('motif'), moi()['id']);
     if ($erreur === null) {
         flash('succes', $cibleId === null
-            ? t('campagne.flash.rouverte_tous')
-            : t('campagne.flash.rouverte_personne'));
+            ? 'Campagne rouverte pour tout le monde. La réouverture est enregistrée dans le journal.'
+            : 'Campagne rouverte pour la personne choisie. La réouverture est enregistrée dans le journal.');
     } else {
         flash('erreur', $erreur);
     }
@@ -127,9 +127,9 @@ function regelerCampagne(PDO $pdo): void
 {
     exigerPost();
     if (regelerReouverture($pdo, idDepuis(post('reouverture_id')), moi()['id'])) {
-        flash('succes', t('campagne.flash.reglee'));
+        flash('succes', 'La période est de nouveau gelée.');
     } else {
-        flash('erreur', t('campagne.flash.reouverture_introuvable'));
+        flash('erreur', 'Cette réouverture est introuvable ou déjà refermée.');
     }
     rediriger('campagnes');
 }

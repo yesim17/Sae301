@@ -27,7 +27,7 @@ function pageGrille(PDO $pdo): void
             }
         }
         enregistrerGrille($pdo, $cases);
-        flash('succes', t('droits.grille.enregistree'));
+        flash('succes', 'Grille de permissions enregistrée.');
         rediriger('grille');
     }
 
@@ -45,22 +45,22 @@ function validerDelegation(array $v, array $collegues, array $roles): array
     $erreurs = [];
 
     if (!in_array($v['delegataire_id'], array_map('intval', array_column($collegues, 'id')), true)) {
-        $erreurs['delegataire_id'] = t('droits.erreur.collegue_actif');
+        $erreurs['delegataire_id'] = 'Choisissez un collègue actif.';
     }
     if (!in_array($v['role_id'], array_map('intval', array_column($roles, 'id')), true)) {
-        $erreurs['role_id'] = t('droits.erreur.role_detenu');
+        $erreurs['role_id'] = 'Choisissez un rôle que vous détenez.';
     }
     if (!dateHeureValide($v['date_debut'])) {
-        $erreurs['date_debut'] = t('droits.erreur.debut_obligatoire');
+        $erreurs['date_debut'] = 'La date de début est obligatoire.';
     }
     if (!dateHeureValide($v['date_fin'])) {
-        $erreurs['date_fin'] = t('droits.erreur.fin_obligatoire');
+        $erreurs['date_fin'] = 'La date de fin est obligatoire.';
     }
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin'])) {
         if ($v['date_fin'] <= $v['date_debut']) {
-            $erreurs['date_fin'] = t('droits.erreur.fin_apres_debut');
+            $erreurs['date_fin'] = 'La date de fin doit être postérieure à la date de début.';
         } elseif ($v['date_fin'] <= date('Y-m-d\TH:i')) {
-            $erreurs['date_fin'] = t('droits.erreur.fin_future');
+            $erreurs['date_fin'] = 'La date de fin doit être dans le futur.';
         }
     }
     return $erreurs;
@@ -92,7 +92,7 @@ function pageDelegations(PDO $pdo): void
                 str_replace('T', ' ', $valeurs['date_debut']),
                 str_replace('T', ' ', $valeurs['date_fin'])
             );
-            flash('succes', t('droits.delegation.creee'));
+            flash('succes', 'Délégation créée. Elle sera révoquée automatiquement à son échéance.');
             rediriger('delegations');
         }
     }
@@ -111,9 +111,9 @@ function annulerDelegation(PDO $pdo): void
 {
     exigerPost();
     if (revoquerDelegation($pdo, idDepuis(post('id')), moi()['id'])) {
-        flash('succes', t('droits.delegation.revoquee'));
+        flash('succes', 'Délégation révoquée.');
     } else {
-        flash('erreur', t('droits.delegation.non_revocable'));
+        flash('erreur', 'Cette délégation ne peut pas être révoquée.');
     }
     rediriger('delegations');
 }

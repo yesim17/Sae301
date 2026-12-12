@@ -3,13 +3,13 @@
 // avec les responsables en cours de chaque entité. Chaque ligne de l'arbre est affichée par la petite vue entite.php.
 ?>
 <div class="titre-page">
-    <h1><?= e(t('organisation.titre')) ?></h1>
+    <h1>Organisation du laboratoire</h1>
 </div>
 
 <section class="carte" aria-labelledby="titre-arbre">
-    <h2 id="titre-arbre"><?= e(t('organisation.arbre_titre')) ?></h2>
+    <h2 id="titre-arbre">Laboratoire, départements et groupes</h2>
     <?php if (!$arbre): ?>
-        <p class="aide"><?= e(t('organisation.arbre_vide')) ?></p>
+        <p class="aide">L'organisation n'est pas encore créée : commencez par le laboratoire.</p>
     <?php else: ?>
         <?php // Trois niveaux : le laboratoire, ses départements, puis les groupes de chaque département. ?>
         <ul class="arbre">
@@ -34,45 +34,42 @@
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
-    <p class="aide"><?= e(t('organisation.aide_profils')) ?></p>
+    <p class="aide">Les personnels sont rattachés aux groupes, et reçoivent leurs responsabilités, depuis leur fiche (page « Profils »).</p>
 </section>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
 <form class="carte" method="post" action="<?= e(lien('organisation')) ?>" novalidate>
     <?= champCsrf() ?>
-    <h2><?= e(t('organisation.ajouter_titre')) ?></h2>
+    <h2>Ajouter une entité</h2>
     <div class="champ">
-        <label for="nom"><?= e(t('organisation.champ_nom')) ?> <span class="requis">*</span></label>
+        <label for="nom">Nom <span class="requis">*</span></label>
         <input type="text" id="nom" name="nom" maxlength="150" value="<?= e($valeurs['nom']) ?>">
         <?php if (isset($erreurs['nom'])): ?><p class="erreur-champ"><?= e($erreurs['nom']) ?></p><?php endif; ?>
     </div>
     <div class="champ">
-        <label for="type_entite"><?= e(t('organisation.champ_type')) ?> <span class="requis">*</span></label>
+        <label for="type_entite">Type <span class="requis">*</span></label>
         <select id="type_entite" name="type_entite">
-            <?php foreach (array_keys(TYPES_ENTITE) as $code): ?>
-                <option value="<?= e($code) ?>"<?= $valeurs['type_entite'] === $code ? ' selected' : '' ?>><?= e(t('organisation.type.' . $code)) ?></option>
+            <?php foreach (TYPES_ENTITE as $code => $libelle): ?>
+                <option value="<?= e($code) ?>"<?= $valeurs['type_entite'] === $code ? ' selected' : '' ?>><?= e($libelle) ?></option>
             <?php endforeach; ?>
         </select>
         <?php if (isset($erreurs['type_entite'])): ?><p class="erreur-champ"><?= e($erreurs['type_entite']) ?></p><?php endif; ?>
     </div>
     <div class="champ">
-        <label for="parent_id"><?= e(t('organisation.champ_parent')) ?></label>
+        <label for="parent_id">Rattachée à</label>
         <select id="parent_id" name="parent_id">
-            <option value="0"><?= e(t('organisation.aucun_parent')) ?></option>
+            <option value="0">Aucune (pour le laboratoire)</option>
             <?php foreach ($parents as $parent): ?>
                 <option value="<?= (int) $parent['id'] ?>"<?= $valeurs['parent_id'] === (int) $parent['id'] ? ' selected' : '' ?>>
-                    <?= e(t('organisation.entite_format', [
-                        '%type%' => t('organisation.type.' . $parent['type_entite']),
-                        '%nom%' => $parent['nom'],
-                    ])) ?>
+                    <?= e(TYPES_ENTITE[$parent['type_entite']] . ' : ' . $parent['nom']) ?>
                 </option>
             <?php endforeach; ?>
         </select>
-        <p class="aide"><?= e(t('organisation.aide_parent')) ?></p>
+        <p class="aide">Un département se place sous le laboratoire, un groupe sous un département.</p>
         <?php if (isset($erreurs['parent_id'])): ?><p class="erreur-champ"><?= e($erreurs['parent_id']) ?></p><?php endif; ?>
     </div>
     <div class="actions-formulaire">
-        <button type="submit" class="bouton"><?= e(t('organisation.ajouter')) ?></button>
+        <button type="submit" class="bouton">Ajouter</button>
     </div>
 </form>

@@ -12,8 +12,6 @@
 
 return [
     'connexion'            => ['auth', 'pageConnexion', 'public'],
-    // Changement de langue de l'interface (bouton Français / English).
-    'langue'               => ['langue', 'changerLangue', 'public'],
     'deconnexion'          => ['auth', 'deconnexion', 'connecte'],
     // Information RGPD : lisible par tous, même sans être connecté.
     'donnees-personnelles' => ['donnees', 'pageDonneesPersonnelles', 'public'],

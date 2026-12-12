@@ -2,7 +2,7 @@
     <?= champCsrf() ?>
 
     <div class="form-group mb-3">
-        <label for="titre"><?= e(t('campagne.form.titre')) ?></label>
+        <label for="titre">Titre *</label>
         <input type="text" id="titre" name="titre" class="form-control"
                value="<?= htmlspecialchars($valeurs['titre'] ?? '') ?>" required>
         <?php if (isset($erreurs['titre'])): ?>
@@ -11,7 +11,7 @@
     </div>
 
     <div class="form-group mb-3">
-        <label for="periode_reference"><?= e(t('campagne.form.periode')) ?></label>
+        <label for="periode_reference">Période de référence *</label>
         <input type="text" id="periode_reference" name="periode_reference" class="form-control"
                value="<?= htmlspecialchars($valeurs['periode_reference'] ?? '') ?>" required>
         <?php if (isset($erreurs['periode_reference'])): ?>
@@ -20,12 +20,12 @@
     </div>
 
     <div class="form-group mb-3">
-        <label for="nature"><?= e(t('campagne.form.nature')) ?></label>
+        <label for="nature">Nature *</label>
         <select id="nature" name="nature" class="form-control" required>
-            <option value=""><?= e(t('campagne.form.selectionner')) ?></option>
-            <option value="Saisie des activités" <?= ($valeurs['nature'] ?? '') === 'Saisie des activités' ? 'selected' : '' ?>><?= e(t('campagne.nature.saisie')) ?></option>
-            <option value="Validation annuelle" <?= ($valeurs['nature'] ?? '') === 'Validation annuelle' ? 'selected' : '' ?>><?= e(t('campagne.nature.validation')) ?></option>
-            <option value="Autre" <?= ($valeurs['nature'] ?? '') === 'Autre' ? 'selected' : '' ?>><?= e(t('campagne.nature.autre')) ?></option>
+            <option value="">-- Sélectionner --</option>
+            <option value="Saisie des activités" <?= ($valeurs['nature'] ?? '') === 'Saisie des activités' ? 'selected' : '' ?>>Saisie des activités</option>
+            <option value="Validation annuelle" <?= ($valeurs['nature'] ?? '') === 'Validation annuelle' ? 'selected' : '' ?>>Validation annuelle</option>
+            <option value="Autre" <?= ($valeurs['nature'] ?? '') === 'Autre' ? 'selected' : '' ?>>Autre</option>
         </select>
         <?php if (isset($erreurs['nature'])): ?>
             <div class="text-danger"><?= $erreurs['nature'] ?></div>
@@ -34,7 +34,7 @@
 
     <div class="row">
         <div class="col-md-6 form-group mb-3">
-            <label for="date_debut"><?= e(t('campagne.form.date_debut')) ?></label>
+            <label for="date_debut">Date de début *</label>
             <input type="date" id="date_debut" name="date_debut" class="form-control"
                    value="<?= htmlspecialchars($valeurs['date_debut'] ?? '') ?>" required>
             <?php if (isset($erreurs['date_debut'])): ?>
@@ -42,7 +42,7 @@
             <?php endif; ?>
         </div>
         <div class="col-md-6 form-group mb-3">
-            <label for="date_fin"><?= e(t('campagne.form.date_fin')) ?></label>
+            <label for="date_fin">Date de fin *</label>
             <input type="date" id="date_fin" name="date_fin" class="form-control"
                    value="<?= htmlspecialchars($valeurs['date_fin'] ?? '') ?>" required>
             <?php if (isset($erreurs['date_fin'])): ?>
@@ -52,28 +52,28 @@
     </div>
 
     <div class="form-group mb-3">
-        <label for="description"><?= e(t('campagne.form.description')) ?></label>
+        <label for="description">Description</label>
         <textarea id="description" name="description" class="form-control" rows="3"><?= htmlspecialchars($valeurs['description'] ?? '') ?></textarea>
     </div>
 
-    <button type="submit" class="btn btn-primary"><?= e(t('campagne.form.enregistrer')) ?></button>
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
 </form>
 
 <section class="carte">
-    <h2><?= e(t('campagne.liste.titre')) ?></h2>
+    <h2>Campagnes</h2>
     <?php if (!$campagnes): ?>
-        <p><?= e(t('campagne.liste.vide')) ?></p>
+        <p>Aucune campagne pour le moment.</p>
     <?php else: ?>
         <?php $aujourdhui = date('Y-m-d'); ?>
         <div class="tableau-defilant">
             <table>
                 <thead>
                 <tr>
-                    <th scope="col"><?= e(t('campagne.colonne.titre')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.nature')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.periode')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.statut')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.donnees')) ?></th>
+                    <th scope="col">Titre</th>
+                    <th scope="col">Nature</th>
+                    <th scope="col">Période</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Données</th>
                     <th scope="col"></th>
                 </tr>
                 </thead>
@@ -81,13 +81,13 @@
                 <?php foreach ($campagnes as $campagne): ?>
                     <?php
                     if (!$campagne['est_actif']) {
-                        $statut = t('campagne.statut.cloturee');
+                        $statut = 'Clôturée';
                     } elseif ($campagne['date_fin'] < $aujourdhui) {
-                        $statut = t('campagne.statut.terminee');
+                        $statut = 'Terminée';
                     } elseif ($campagne['date_debut'] > $aujourdhui) {
-                        $statut = t('campagne.statut.a_venir');
+                        $statut = 'À venir';
                     } else {
-                        $statut = t('campagne.statut.en_cours');
+                        $statut = 'En cours';
                     }
                     $cloturable = $campagne['est_actif'] && $campagne['date_fin'] >= $aujourdhui;
                     $gelee = campagneGelee($campagne);
@@ -100,20 +100,20 @@
                         <td><?= e($statut) ?></td>
                         <td>
                             <?php if (!$gelee): ?>
-                                <?= e(t('campagne.donnees.modifiables')) ?>
+                                Modifiables
                             <?php elseif (!$actives): ?>
-                                <span class="badge badge-REFUSE"><?= e(t('campagne.donnees.gelees')) ?></span>
+                                <span class="badge badge-REFUSE">Gelées</span>
                             <?php else: ?>
-                                <span class="badge badge-EN_ATTENTE"><?= e(t('campagne.donnees.rouvertes')) ?></span>
+                                <span class="badge badge-EN_ATTENTE">Rouvertes</span>
                                 <?php foreach ($actives as $reouverture): ?>
                                     <div>
                                         <?= e($reouverture['cible_libelle']) ?><br>
-                                        <?= e(t('campagne.motif')) ?> : <?= e($reouverture['motif']) ?>
+                                        Motif : <?= e($reouverture['motif']) ?>
                                         <?php if (peutAcceder('campagne-regeler')): ?>
                                             <form method="post" action="<?= e(lien('campagne-regeler')) ?>">
                                                 <?= champCsrf() ?>
                                                 <input type="hidden" name="reouverture_id" value="<?= (int) $reouverture['id'] ?>">
-                                                <button type="submit" class="bouton bouton-secondaire"><?= e(t('campagne.action.geler_a_nouveau')) ?></button>
+                                                <button type="submit" class="bouton bouton-secondaire">Geler à nouveau</button>
                                             </form>
                                         <?php endif; ?>
                                     </div>
@@ -123,32 +123,32 @@
                         <td>
                             <?php if ($cloturable): ?>
                                 <form method="post" action="<?= e(lien('campagne-cloturer')) ?>"
-                                      onsubmit="return confirm('<?= e(t('campagne.rouvrir.confirmer')) ?>');">
+                                      onsubmit="return confirm('Clôturer cette campagne avant son terme ? Ses données seront gelées : seul un administrateur pourra les rouvrir.');">
                                     <?= champCsrf() ?>
                                     <input type="hidden" name="campagne_id" value="<?= (int) $campagne['id'] ?>">
-                                    <button type="submit" class="bouton bouton-secondaire"><?= e(t('campagne.action.cloturer')) ?></button>
+                                    <button type="submit" class="bouton bouton-secondaire">Clôturer</button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($gelee && peutAcceder('campagne-rouvrir')): ?>
                                 <details>
-                                    <summary><?= e(t('campagne.rouvrir.titre')) ?></summary>
+                                    <summary>Rouvrir exceptionnellement</summary>
                                     <form method="post" action="<?= e(lien('campagne-rouvrir')) ?>">
                                         <?= champCsrf() ?>
                                         <input type="hidden" name="campagne_id" value="<?= (int) $campagne['id'] ?>">
                                         <div class="champ">
-                                            <label for="cible-<?= (int) $campagne['id'] ?>"><?= e(t('campagne.rouvrir.pour_qui')) ?></label>
+                                            <label for="cible-<?= (int) $campagne['id'] ?>">Pour qui ?</label>
                                             <select id="cible-<?= (int) $campagne['id'] ?>" name="personnel_cible_id">
-                                                <option value=""><?= e(t('campagne.tout_le_monde')) ?></option>
+                                                <option value="">Tout le monde</option>
                                                 <?php foreach ($personnels as $personnel): ?>
                                                     <option value="<?= (int) $personnel['id'] ?>"><?= e(libellePersonnel($personnel)) ?></option>
                                                 <?php endforeach; ?>
                                             </select>
                                         </div>
                                         <div class="champ">
-                                            <label for="motif-<?= (int) $campagne['id'] ?>"><?= e(t('campagne.rouvrir.motif')) ?> <span class="requis">*</span></label>
+                                            <label for="motif-<?= (int) $campagne['id'] ?>">Motif <span class="requis">*</span></label>
                                             <textarea id="motif-<?= (int) $campagne['id'] ?>" name="motif" rows="2" maxlength="500" required></textarea>
                                         </div>
-                                        <button type="submit" class="bouton"><?= e(t('campagne.action.rouvrir')) ?></button>
+                                        <button type="submit" class="bouton">Rouvrir</button>
                                     </form>
                                 </details>
                             <?php endif; ?>
@@ -164,17 +164,17 @@
 
 <?php if ($historiqueReouvertures): ?>
     <section class="carte">
-        <h2><?= e(t('campagne.reouvertures.titre')) ?></h2>
+        <h2>Réouvertures exceptionnelles</h2>
         <div class="tableau-defilant">
             <table>
                 <thead>
                 <tr>
-                    <th scope="col"><?= e(t('campagne.colonne.campagne')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.pour')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.motif')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.rouverte_le')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.par')) ?></th>
-                    <th scope="col"><?= e(t('campagne.colonne.etat')) ?></th>
+                    <th scope="col">Campagne</th>
+                    <th scope="col">Pour</th>
+                    <th scope="col">Motif</th>
+                    <th scope="col">Rouverte le</th>
+                    <th scope="col">Par</th>
+                    <th scope="col">État</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -185,7 +185,7 @@
                         <td><?= e($ligne['motif']) ?></td>
                         <td class="sans-retour"><?= e(dateHeureFr($ligne['ouvert_le'])) ?></td>
                         <td><?= e($ligne['par_libelle']) ?></td>
-                        <td><?= $ligne['ferme_le'] === null ? e(t('campagne.statut.en_cours')) : e(t('campagne.refermee_le', ['%date%' => dateHeureFr($ligne['ferme_le'])])) ?></td>
+                        <td><?= $ligne['ferme_le'] === null ? 'En cours' : 'Refermée le ' . e(dateHeureFr($ligne['ferme_le'])) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
