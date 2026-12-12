@@ -23,10 +23,10 @@ const STATUT_PARTICIPATION_CONFIRMEE = 'CONFIRME';
 function getActivitesConfirmees(PDO $pdo, int $personnelId, string $dateDebut, string $dateFin): array
 {
     if (!dateValide($dateDebut) || !dateValide($dateFin)) {
-        throw new InvalidArgumentException('Les dates du rapport ne sont pas valides.');
+        throw new InvalidArgumentException(t('rapport.erreur.dates_invalides'));
     }
     if ($dateDebut > $dateFin) {
-        throw new InvalidArgumentException('La date de début doit précéder ou égaler la date de fin.');
+        throw new InvalidArgumentException(t('rapport.erreur.ordre_dates'));
     }
 
     $requete = $pdo->prepare(
@@ -62,10 +62,12 @@ function getActivitesConfirmees(PDO $pdo, int $personnelId, string $dateDebut, s
 function libelleParticipation(array $activite): string
 {
     if ($activite['est_declarant'] ?? true) {
-        return 'Déclarant';
+        return t('rapport.participation.declarant');
     }
     $role = trim((string) ($activite['role_participation'] ?? ''));
-    return $role !== '' ? 'Co-participant (' . $role . ')' : 'Co-participant';
+    return $role !== ''
+        ? t('rapport.participation.coparticipant', ['%role%' => $role])
+        : t('rapport.participation.coparticipant_sans_role');
 }
 
 // ---------- Statuts et gabarits ----------
@@ -241,7 +243,7 @@ function verifierCompatibiliteGabarit(
     if ($gabarit === null) {
         return [
             'autorise' => false,
-            'message' => "Signal d'alerte : le gabarit demandé n'existe pas.",
+            'message' => t('rapport.compatibilite.inconnu'),
             'gabarit' => null,
             'retroactif' => false,
         ];
@@ -260,9 +262,11 @@ function verifierCompatibiliteGabarit(
 
     return [
         'autorise' => false,
-        'message' => "Signal d'alerte : le gabarit « " . $gabarit['libelle'] . " » est réservé au statut « "
-            . $gabarit['statut_requis'] . ' » : il ne correspond ni à votre statut actuel (' . $statutActuel
-            . ') ni à la période choisie.',
+        'message' => t('rapport.compatibilite.statut', [
+            '%gabarit%' => $gabarit['libelle'],
+            '%requis%' => $gabarit['statut_requis'],
+            '%statut%' => $statutActuel,
+        ]),
         'gabarit' => null,
         'retroactif' => false,
     ];
@@ -379,17 +383,25 @@ function contenuCsv(array $activites): string
 {
     $flux = fopen('php://temp', 'r+');
     if ($flux === false) {
-        throw new RuntimeException('Impossible de préparer le fichier CSV.');
+        throw new RuntimeException(t('rapport.erreur.csv_impossible'));
     }
 
     fwrite($flux, "\xEF\xBB\xBF");
-    fputcsv($flux, ['Date', 'Titre', 'Type', 'Nature', 'Statut', 'Description', 'Participation'], ';', '"', '');
+    fputcsv($flux, [
+        t('rapport.csv.date'),
+        t('rapport.csv.titre'),
+        t('rapport.csv.type'),
+        t('rapport.csv.nature'),
+        t('rapport.csv.statut'),
+        t('rapport.csv.description'),
+        t('rapport.csv.participation'),
+    ], ';', '"', '');
     foreach ($activites as $activite) {
         fputcsv($flux, [
             protegerCelluleCsv((string) $activite['date_activite']),
             protegerCelluleCsv((string) $activite['titre']),
             protegerCelluleCsv((string) ($activite['type_libelle'] ?? '')),
-            $activite['est_collective'] ? 'Collective' : 'Individuelle',
+            $activite['est_collective'] ? t('rapport.csv.nature_collective') : t('rapport.csv.nature_individuelle'),
             protegerCelluleCsv(ucfirst((string) $activite['statut'])),
             protegerCelluleCsv((string) ($activite['description'] ?? '')),
             protegerCelluleCsv(libelleParticipation($activite)),
@@ -424,7 +436,7 @@ function contenuPdf(array $activites, array $contexte): string
         }
     }
     if (!class_exists(\Dompdf\Dompdf::class)) {
-        throw new RuntimeException('La librairie Dompdf est absente : lancez « composer install ».');
+        throw new RuntimeException(t('rapport.erreur.dompdf_absent'));
     }
 
     $html = htmlRapport($activites, $contexte);
@@ -439,11 +451,17 @@ function contenuPdf(array $activites, array $contexte): string
     $canvas = $dompdf->getCanvas();
     $police = $dompdf->getFontMetrics()->getFont('Helvetica');
     $taille = 7.5;
-    $largeur = $dompdf->getFontMetrics()->getTextWidth('Page 0 / 0', $police, $taille);
+    // Le libellé est traduit ; les jetons {PAGE_NUM} et {PAGE_COUNT} sont ceux du gabarit Dompdf.
+    $modelePage = t('rapport.pdf.pagination');
+    $largeur = $dompdf->getFontMetrics()->getTextWidth(
+        str_replace(['%numero%', '%total%'], ['0', '0'], $modelePage),
+        $police,
+        $taille
+    );
     $canvas->page_text(
         $canvas->get_width() - 51.0 - $largeur,
         $canvas->get_height() - 35.0,
-        'Page {PAGE_NUM} / {PAGE_COUNT}',
+        str_replace(['%numero%', '%total%'], ['{PAGE_NUM}', '{PAGE_COUNT}'], $modelePage),
         $police,
         $taille,
         [0.33, 0.33, 0.33]
@@ -461,7 +479,7 @@ function contenuPdf(array $activites, array $contexte): string
 function genererExport(array $activites, array $contexte, string $format): array
 {
     if (!isset(FORMATS_EXPORT[$format])) {
-        throw new InvalidArgumentException("Format d'export inconnu.");
+        throw new InvalidArgumentException(t('rapport.erreur.format_inconnu'));
     }
 
     // Une annexe a son propre nom de fichier, par exemple annexe_avancement_2026-01-01_2026-06-30.pdf.

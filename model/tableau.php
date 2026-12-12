@@ -362,9 +362,9 @@ function validerReglages(array $saisie, array $anciens): array
     $erreurs = [];
     $reglages = $anciens;
     if (!dateValide($saisie['debut']) || !dateValide($saisie['fin'])) {
-        $erreurs['periode'] = 'Les deux dates de la période doivent être valides.';
+        $erreurs['periode'] = t('tableau.erreur_dates');
     } elseif ($saisie['debut'] > $saisie['fin']) {
-        $erreurs['periode'] = 'La date de début doit être avant la date de fin.';
+        $erreurs['periode'] = t('tableau.erreur_ordre');
     } else {
         $reglages['debut'] = $saisie['debut'];
         $reglages['fin'] = $saisie['fin'];
@@ -383,7 +383,7 @@ function validerReglages(array $saisie, array $anciens): array
         }
     }
     if (!$colonnes) {
-        $erreurs['colonnes'] = 'Choisissez au moins une colonne à afficher.';
+        $erreurs['colonnes'] = t('tableau.erreur_colonnes');
     } else {
         asort($colonnes);
         $reglages['colonnes'] = array_keys($colonnes);
@@ -478,7 +478,7 @@ function statutsALaDate(PDO $pdo, array $personnels, string $date): array
     $requete->execute(array_merge([$date, $date], $personnels));
     $statuts = [];
     foreach ($requete->fetchAll() as $ligne) {
-        $statuts[(int) $ligne['id']] = $ligne['statut'] ?? 'Non renseigné';
+        $statuts[(int) $ligne['id']] = $ligne['statut'] ?? t('tableau.statut_non_renseigne');
     }
     return $statuts;
 }

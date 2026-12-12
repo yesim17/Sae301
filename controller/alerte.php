@@ -14,16 +14,16 @@ function repondreAlerte(PDO $pdo): void
     $reponses = ['confirmer' => 'CONFIRME', 'refuser' => 'REFUSE'];
     $reponse = post('reponse');
     if (!isset($reponses[$reponse])) {
-        erreur(400, "Cette réponse n'est pas valide.");
+        erreur(400, t('alerte.erreur_reponse'));
     }
 
     // La requête ne modifie que les participations de la personne connectée, et encore en attente.
     if (repondreParticipation($pdo, idDepuis(post('participation_id')), moi()['id'], $reponses[$reponse])) {
         flash('succes', $reponse === 'confirmer'
-            ? 'Participation confirmée : l\'activité figure maintenant dans votre dossier.'
-            : 'Participation refusée : l\'activité ne figurera pas dans votre dossier.');
+            ? t('alerte.participation_confirmee')
+            : t('alerte.participation_refusee'));
     } else {
-        flash('erreur', "Cette participation n'est plus en attente de réponse.");
+        flash('erreur', t('alerte.participation_close'));
     }
     rediriger('alertes');
 }

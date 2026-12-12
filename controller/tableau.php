@@ -7,8 +7,6 @@
 
 require_once __DIR__ . '/../model/tableau.php';
 
-const MESSAGE_HORS_PERIMETRE = "Accès refusé : vous n'êtes pas responsable de ce périmètre.";
-
 /** Identifiants (entiers) cochés ou envoyés dans une liste du formulaire. */
 function identifiantsPostes(string $nom): array
 {
@@ -64,8 +62,7 @@ function pageTableauDeBord(PDO $pdo): void
     $moi = (int) moi()['id'];
     $perimetre = perimetreResponsable($pdo, $moi);
     if (!$perimetre) {
-        erreur(403, "Accès refusé : le tableau de bord est réservé aux personnes qui ont une responsabilité en cours "
-            . '(direction ou responsabilité d\'un laboratoire, d\'un département ou d\'un groupe).');
+        erreur(403, t('tableau.reserve_tableau'));
     }
     $entites = entitesDuPerimetre($pdo, $perimetre);
     $reglages = chargerReglages($pdo, $moi, $entites);
@@ -74,12 +71,12 @@ function pageTableauDeBord(PDO $pdo): void
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (post('reinitialiser') !== '') {
             effacerReglages($pdo, $moi);
-            flash('succes', "Affichage par défaut rétabli.");
+            flash('succes', t('tableau.defaut_retabli'));
             rediriger('tableau-de-bord');
         }
         $saisie = reglagesPostes($reglages);
         if (!in_array($saisie['entite'], $perimetre, true)) {
-            erreur(403, MESSAGE_HORS_PERIMETRE);
+            erreur(403, t('tableau.hors_perimetre'));
         }
         $resultat = validerReglages($saisie, $reglages);
         $resultat['reglages']['exclus'] = exclusApresChoix(
@@ -95,7 +92,7 @@ function pageTableauDeBord(PDO $pdo): void
         // Lien direct vers un périmètre (tableau-de-bord&entite=3) : refusé s'il n'est pas dans le sien.
         $entite = idDepuis(get('entite'));
         if (!in_array($entite, $perimetre, true)) {
-            erreur(403, MESSAGE_HORS_PERIMETRE);
+            erreur(403, t('tableau.hors_perimetre'));
         }
         $reglages['entite_id'] = $entite;
     }
