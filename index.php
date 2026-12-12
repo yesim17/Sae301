@@ -38,7 +38,7 @@ try {
         $moi = chargerUtilisateur($pdo, (int) $_SESSION['personnel_id']);
         if ($moi === null) {
             unset($_SESSION['personnel_id']);
-            flash('erreur', 'Votre profil a été désactivé : vous avez été déconnecté.');
+            flash('erreur', t('index.profil_desactive'));
         } else {
             $nbAlertes = compterAlertesNonLues($pdo, $moi['id']);
             // À partir d'ici, toute création, modification ou suppression est attribuée à cette personne.
@@ -49,7 +49,7 @@ try {
     $page = get('page') ?: ($moi ? 'activites' : 'connexion');
 
     if (!isset($routes[$page])) {
-        erreur(404, "Cette page n'existe pas.");
+        erreur(404, t('index.page_inconnue'));
     }
     [$controleur, $action, $droit] = $routes[$page];
 
@@ -61,7 +61,7 @@ try {
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrfValide()) {
-        erreur(403, 'Le formulaire a expiré. Rechargez la page puis réessayez.');
+        erreur(403, t('index.formulaire_expire'));
     }
 
     require_once __DIR__ . '/controller/' . $controleur . '.php';
@@ -73,7 +73,7 @@ try {
     }
     erreur(423, $e->getMessage());
 } catch (PDOException $e) {
-    echo "<h1>Erreur SQL Critique :</h1>";
-    echo "<p>" . $e->getMessage() . "</p>";
+    echo '<h1>' . e(t('index.erreur_sql')) . '</h1>';
+    echo '<p>' . e($e->getMessage()) . '</p>';
     exit();
 }
