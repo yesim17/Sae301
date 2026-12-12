@@ -487,6 +487,97 @@ import:
   format_csv_non_texte: "Format non supporté : ce fichier n'est pas un fichier texte CSV (un fichier Excel doit être enregistré au format CSV)."
   format_csv_sans_donnees: 'Le fichier ne contient aucune ligne de données sous la ligne des noms de colonnes.'
   format_csv_colonnes_absentes: 'Format non supporté : colonne(s) obligatoire(s) absente(s) de la première ligne : %manquantes%. Colonnes attendues : %attendues%.'
+  mes_imports_titre: 'Mes imports'
+  mes_imports_aide: "Importez vos publications (fichier BibTeX ou HAL), contrôlez-les puis complétez-les avant de les soumettre."
+  identifiants_titre: 'Identifiants de chercheur'
+  identifiants_aide: "Ils servent à rattacher les données importées à votre dossier. Un identifiant ne peut appartenir qu'à un seul profil."
+  identifiants_bouton: 'Enregistrer mes identifiants'
+  identifiants_enregistres: 'Vos identifiants sont enregistrés.'
+  bibtex_titre: 'Importer un fichier BibTeX'
+  bibtex_aide: "Le fichier est d'abord prévisualisé : vous voyez chaque référence et ses anomalies avant tout enregistrement."
+  fichier_label: 'Fichier'
+  previsualiser_bouton: 'Prévisualiser'
+  hal_titre: 'Importer depuis HAL'
+  hal_aide: "HAL renvoie vos publications à partir de l'identifiant de chercheur enregistré ci-dessus."
+  hal_bouton: 'Chercher mes publications dans HAL'
+  hal_identifiant_requis: 'Enregistrez un identifiant de chercheur (IdHAL, ORCID ou IdRef) pour interroger HAL.'
+  hal_indisponible: 'HAL ne répond pas pour le moment. Réessayez plus tard ou déposez un fichier BibTeX.'
+  hal_aucun_resultat: "HAL n'a renvoyé aucune publication pour cet identifiant."
+  mes_imports_liste: 'Historique de mes imports'
+  aucun_import: 'Aucun import pour le moment.'
+  colonne_fichier: 'Fichier'
+  colonne_date: 'Date'
+  colonne_statut: 'Statut'
+  colonne_lignes: 'Lignes'
+  colonne_erreurs: 'Erreurs'
+  colonne_actions: 'Actions'
+  colonne_titre: 'Titre'
+  colonne_type: 'Type'
+  colonne_auteur: 'Importé par'
+  colonne_numero: 'N°'
+  colonne_personnel: 'Personnel'
+  colonne_action: 'Action prévue'
+  colonne_anomalies: 'Anomalies'
+  action_voir: 'Voir'
+  activites_importees: 'Activités créées par un import'
+  activites_importees_vide: 'Aucune activité importée pour le moment.'
+  completer_lien: 'Compléter'
+  apercu_titre: "Aperçu de l'import"
+  apercu_par: 'importé par %nom% le %date%'
+  apercu_pour: 'pour le dossier de %nom%'
+  apercu_resume: 'Résumé'
+  resume_total: '%nombre% ligne(s) lue(s).'
+  resume_creations: '%nombre% création(s).'
+  resume_mises_a_jour: '%nombre% mise(s) à jour.'
+  resume_identiques: '%nombre% ligne(s) identique(s), sans changement.'
+  resume_avertissements: '%nombre% ligne(s) avec un avertissement.'
+  resume_bloquantes: '%nombre% ligne(s) bloquante(s), ignorée(s) à la validation.'
+  apercu_rien_enregistre: "La prévisualisation n'enregistre rien. À la validation, seules les lignes sans erreur bloquante deviennent des activités en brouillon."
+  apercu_lignes: "Lignes de l'import"
+  ligne_bloquante: 'Bloquante'
+  bouton_valider: "Valider l'import"
+  bouton_abandonner: 'Abandonner'
+  bouton_annuler: 'Annuler cet import'
+  apercu_retour: 'Retour à la liste des imports'
+  validation_faite: 'Import validé : %creations% création(s), %mises_a_jour% mise(s) à jour, %identiques% identique(s), %ignorees% ligne(s) ignorée(s).'
+  deja_valide: 'Cet import a déjà été validé ou annulé.'
+  annulation_faite: "Import annulé : les données qu'il avait créées sont supprimées et les anciennes valeurs sont rétablies."
+  abandon_fait: 'Import abandonné.'
+  abandon_impossible: "Cet import n'est plus en prévisualisation : il ne peut pas être abandonné."
+  introuvable: "Cet import n'existe pas."
+  refus: "Vous n'avez pas le droit de gérer cet import."
+  activite_introuvable: "Cette activité importée n'existe pas, n'est pas la vôtre, ou n'est plus en brouillon."
+  enseignement_titre: "Import des données d'enseignement"
+  enseignement_aide: "Le fichier est d'abord prévisualisé : chaque ligne est rattachée au personnel par son identifiant, avec son rapport d'anomalies."
+  bibtex_titre_enseignement: 'Déposer le fichier CSV'
+  enseignement_colonnes: 'Colonnes attendues : %colonnes% (séparateur point-virgule, virgule ou tabulation).'
+  enseignement_liste: "Historique des imports d'enseignement"
+  aucun_import_enseignement: "Aucun import d'enseignement pour le moment."
+  completer_titre: 'Compléter une activité importée'
+  completer_aide: "Corrigez le titre, la date et la description, puis enregistrez. L'activité reste en brouillon : vous la soumettez depuis « Mon dossier »."
+  completer_origine: 'créée par un import'
+  completer_description: 'Description'
+  completer_bouton: 'Enregistrer'
+  completer_annuler: 'Retour à mes imports'
+  completer_fait: "L'activité a été mise à jour."
+  erreur_titre: 'Le titre est obligatoire.'
+  erreur_titre_long: 'Le titre ne doit pas dépasser 255 caractères.'
+  erreur_date: "La date n'est pas valide."
+  erreur_fichier_absent: 'Choisissez un fichier.'
+  erreur_fichier_envoi: "L'envoi du fichier a échoué. Réessayez."
+  erreur_fichier_trop_gros: 'Le fichier dépasse la taille maximale (%max%).'
+  erreur_fichier_illisible: "Le fichier n'a pas pu être lu."
+  statut:
+    PREVISUALISE: 'À valider'
+    VALIDE: 'Validé'
+    ANNULE: 'Annulé'
+  action:
+    CREATION: 'Création'
+    MISE_A_JOUR: 'Mise à jour'
+    IDENTIQUE: 'Identique'
+  nature:
+    PUBLICATION: 'Publications'
+    ENSEIGNEMENT: 'Enseignement'
 journal:
   titre: 'Journal des actions'
   aide: "Chaque création, modification ou suppression est enregistrée automatiquement avec son auteur, sa date et la valeur précédente, ainsi que chaque consultation du dossier d'une autre personne. Le site ne permet ni de modifier ni de supprimer une entrée : elles sont effacées automatiquement au bout d'un an. Seules les %limite% entrées les plus récentes sont affichées."
