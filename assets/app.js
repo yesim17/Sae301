@@ -105,4 +105,51 @@
             });
         });
     }
+
+    // ---------- US-12 : envoi d'un fichier d'import avec barre de progression ----------
+    // Un gros fichier met du temps à partir : la barre montre l'avancement de l'envoi, puis l'analyse des lignes.
+    // Sans JavaScript, le formulaire est envoyé normalement. Le serveur répond par l'adresse de la page à ouvrir
+    // (en-tête X-Envoi-Progression, voir controller/import.php).
+    document.querySelectorAll('form[data-progression]').forEach(function (formulaireImport) {
+        formulaireImport.addEventListener('submit', function (evenement) {
+            const barre = formulaireImport.querySelector('progress');
+            const etat = formulaireImport.querySelector('[data-etat]');
+            const bouton = formulaireImport.querySelector('button[type="submit"]');
+            if (!barre || !window.FormData || !formulaireImport.checkValidity()) {
+                return;
+            }
+            evenement.preventDefault();
+            barre.hidden = false;
+            bouton.disabled = true;
+            const requete = new XMLHttpRequest();
+            requete.open('POST', formulaireImport.action);
+            requete.setRequestHeader('X-Envoi-Progression', '1');
+            requete.upload.addEventListener('progress', function (avancement) {
+                if (avancement.lengthComputable) {
+                    barre.value = Math.round(avancement.loaded * 100 / avancement.total);
+                    etat.textContent = 'Envoi du fichier : ' + barre.value + ' %';
+                }
+            });
+            requete.upload.addEventListener('load', function () {
+                barre.removeAttribute('value');
+                etat.textContent = 'Fichier reçu : lecture et contrôle des lignes en cours…';
+            });
+            requete.addEventListener('load', function () {
+                const reponse = requete.responseText.trim();
+                if (requete.status === 200 && reponse.indexOf('index.php?') === 0) {
+                    window.location.href = reponse;
+                } else {
+                    // Page complète (formulaire avec erreurs, page d'erreur) : on l'affiche telle quelle.
+                    document.open();
+                    document.write(requete.responseText);
+                    document.close();
+                }
+            });
+            requete.addEventListener('error', function () {
+                etat.textContent = "L'envoi a échoué. Vérifiez votre connexion puis réessayez.";
+                bouton.disabled = false;
+            });
+            requete.send(new FormData(formulaireImport));
+        });
+    });
 })();
