@@ -6,6 +6,7 @@ require_once __DIR__ . '/../model/activite.php';
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
 require_once __DIR__ . '/../model/doublon.php';
+require_once __DIR__ . '/../model/catalogue.php';
 
 const CLES_FILTRES = ['q', 'du', 'au', 'nature', 'type', 'statut', 'tri', 'sens'];
 
@@ -174,7 +175,8 @@ function validerActivite(array $v, array $types, array $structures, array $colle
 
     // Seuls les champs du type sélectionné sont contrôlés : ceux des autres types sont ignorés.
     if ($type !== null) {
-        foreach (CHAMPS_PAR_TYPE[$type['code']] ?? [] as $nom => $champ) {
+        // US-23 : un champ ajouté par l'administrateur ne s'impose qu'aux déclarations créées à partir de sa date d'effet.
+        foreach (champsDuType($type, $v['date_creation'] ?? null) as $nom => $champ) {
             $valeur = $v['specifiques'][$nom] ?? '';
             if ($champ['obligatoire'] && $valeur === '') {
                 $erreurs['specifique_' . $nom] = 'Le champ « ' . $champ['libelle'] . ' » est obligatoire.';
@@ -240,7 +242,7 @@ function composerDescription(array $champs, array $specifiques, string $descript
 function pageDeclarer(PDO $pdo): void
 {
     $utilisateur = moi();
-    $types = typesActivite($pdo);
+    $types = chargerChampsCatalogue($pdo, filtrerCategoriesActives($pdo, typesActivite($pdo)));
     $structures = structures($pdo);
     $collegues = personnelsActifs($pdo, $utilisateur['id']);
     $erreurs = [];
@@ -294,7 +296,7 @@ function pageDeclarer(PDO $pdo): void
                 'personnel_id' => $utilisateur['id'],
                 'titre' => $valeurs['titre'],
                 'description' => composerDescription(
-                    CHAMPS_PAR_TYPE[$type['code']] ?? [],
+                    champsDuType($type),
                     $valeurs['specifiques'],
                     $valeurs['description']
                 ),
@@ -343,7 +345,7 @@ function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, arr
     $type = typeChoisi($types, $valeurs['type_activite_id']);
     $declaration = [
         'titre' => $valeurs['titre'],
-        'description' => composerDescription(CHAMPS_PAR_TYPE[$type['code']] ?? [], $valeurs['specifiques'], $valeurs['description']),
+        'description' => composerDescription(champsDuType($type), $valeurs['specifiques'], $valeurs['description']),
         'date_activite' => $valeurs['date_activite'],
         'type_activite_id' => $valeurs['type_activite_id'],
         'structure_id' => $valeurs['structure_id'] !== 0 ? $valeurs['structure_id'] : null,
