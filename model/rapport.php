@@ -328,10 +328,14 @@ const ANNEXES_CARRIERE = [
 /** Rubrique de repli pour une activité dont le type n'est rangé dans aucune rubrique de l'annexe. */
 const RUBRIQUE_AUTRES = 'Autres activités';
 
-/** Description de l'annexe d'un gabarit, ou null pour un gabarit de rapport simple. */
+/**
+ * Description de l'annexe d'un gabarit, ou null pour un gabarit de rapport simple.
+ * US-23 : si une version de gabarit a été chargée dans l'application, sa mise en page (clé « annexe_definition »,
+ * ajoutée par appliquerVersionGabarit()) remplace la mise en page d'origine ci-dessus.
+ */
 function annexeDuGabarit(array $gabarit): ?array
 {
-    return ANNEXES_CARRIERE[$gabarit['annexe'] ?? ''] ?? null;
+    return $gabarit['annexe_definition'] ?? ANNEXES_CARRIERE[$gabarit['annexe'] ?? ''] ?? null;
 }
 
 /**
