@@ -117,7 +117,7 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
         $typesInput = ['texte' => 'text', 'nombre' => 'number', 'date' => 'date'];
         ?>
         <?php foreach ($types as $type): ?>
-            <?php $champs = CHAMPS_PAR_TYPE[$type['code']] ?? []; ?>
+            <?php $champs = champsDuType($type); ?>
             <?php $choisi = $valeurs['type_activite_id'] === (int) $type['id']; ?>
             <?php if ($champs): ?>
                 <div class="champs-type" data-champs-type="<?= (int) $type['id'] ?>"<?= $choisi ? '' : ' hidden' ?>>
