@@ -20,6 +20,12 @@
         <h2>Description</h2>
         <p class="texte-libre"><?= e($activite['description']) ?></p>
     <?php endif; ?>
+    <?php // US-12 : une donnée importée dans son dossier peut être contrôlée et complétée tant qu'elle est en brouillon. ?>
+    <?php if (!empty($activite['cle_import']) && $activite['statut'] === 'brouillon'
+        && (int) $activite['personnel_id'] === (int) moi()['id'] && peutAcceder('import-completer')): ?>
+        <p class="aide">Cette activité vient d'un import.
+            <a href="<?= e(lien('import-completer', ['id' => $activite['id']])) ?>">La compléter</a></p>
+    <?php endif; ?>
 </section>
 
 <?php if ($activite['est_collective']): ?>

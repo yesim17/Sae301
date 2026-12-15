@@ -4,6 +4,7 @@
 // côté serveur, puis envoi du fichier en téléchargement forcé.
 
 require_once __DIR__ . '/../model/rapport.php';
+require_once __DIR__ . '/../model/gabarit.php';
 
 /** Lit les champs du formulaire de rapport. */
 function lireFormulaireRapport(): array
@@ -82,13 +83,16 @@ function preparerRapport(PDO $pdo, array $utilisateur, array $valeurs): array
         $valeurs['date_fin']
     );
 
+    // US-23 : un bilan sur une période passée utilise la version du gabarit qui était active à la fin de la période.
+    $gabarit = appliquerVersionGabarit($pdo, $verification['gabarit'], $valeurs['date_fin']);
+
     return [
         'alerte' => null,
         'export' => genererExport($activites, [
             'personnel' => $utilisateur,
             'date_debut' => $valeurs['date_debut'],
             'date_fin' => $valeurs['date_fin'],
-            'gabarit' => $verification['gabarit'],
+            'gabarit' => $gabarit,
         ], $valeurs['format']),
     ];
 }
