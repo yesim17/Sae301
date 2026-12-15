@@ -67,6 +67,22 @@ return [
     'import-abandonner'    => ['import', 'abandonnerImportDepuisRapport', 'connecte'],
     'import-completer'     => ['import', 'pageCompleterActivite', 'ACTIVITE_CREATE'],
 
+    // US-23 : catalogue d'activités et gabarits documentaires, réservés à l'administrateur fonctionnel.
+    'catalogue'               => ['catalogue', 'pageCatalogue', 'CATALOGUE_ADMIN'],
+    'categorie-enregistrer'   => ['catalogue', 'enregistrerCategorieCatalogue', 'CATALOGUE_ADMIN'],
+    'type-activite'           => ['catalogue', 'pageTypeActivite', 'CATALOGUE_ADMIN'],
+    'type-activite-activation' => ['catalogue', 'changerEtatType', 'CATALOGUE_ADMIN'],
+    'type-activite-supprimer' => ['catalogue', 'supprimerType', 'CATALOGUE_ADMIN'],
+    'champ-enregistrer'       => ['catalogue', 'enregistrerChamp', 'CATALOGUE_ADMIN'],
+    'champ-activation'        => ['catalogue', 'changerEtatChamp', 'CATALOGUE_ADMIN'],
+    'gabarits'                => ['gabarit', 'pageGabarits', 'CATALOGUE_ADMIN'],
+    'gabarit'                 => ['gabarit', 'pageGabarit', 'CATALOGUE_ADMIN'],
+    'gabarit-charger'         => ['gabarit', 'chargerFichierGabarit', 'CATALOGUE_ADMIN'],
+    'gabarit-activer'         => ['gabarit', 'activerGabarit', 'CATALOGUE_ADMIN'],
+    'gabarit-abandonner'      => ['gabarit', 'abandonnerGabarit', 'CATALOGUE_ADMIN'],
+    'gabarit-version'         => ['gabarit', 'pageVersionGabarit', 'CATALOGUE_ADMIN'],
+    'gabarit-correspondance'  => ['gabarit', 'pageCorrespondanceGabarit', 'CATALOGUE_ADMIN'],
+
     // US-15 : tableau de bord du responsable. La page vérifie aussi que le périmètre choisi est le sien.
     'tableau-de-bord'      => ['tableau', 'pageTableauDeBord', 'TABLEAU_BORD_VIEW'],
 
