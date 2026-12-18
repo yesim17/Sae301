@@ -3,6 +3,9 @@
 // Rapport d'activités individuel : activités confirmées sur une période, gabarits liés au statut,
 // contrôle de compatibilité et génération des exports.
 
+// US-20 : exports Word (.docx), tableur (.xlsx) et LaTeX (.tex).
+require_once __DIR__ . '/export.php';
+
 /** Statut d'activité exclu du rapport définitif : un brouillon n'a pas encore été soumis. */
 const STATUT_ACTIVITE_BROUILLON = 'brouillon';
 
@@ -363,7 +366,10 @@ function rubriquesAnnexe(array $annexe, array $activites): array
 /** Formats d'export proposés dans le formulaire. */
 const FORMATS_EXPORT = [
     'pdf' => 'Document PDF',
+    'docx' => 'Traitement de texte (Word, .docx)',
+    'xlsx' => 'Tableur (Excel, .xlsx)',
     'csv' => 'Fichier CSV',
+    'tex' => 'LaTeX (.tex)',
 ];
 
 /**
@@ -476,6 +482,27 @@ function genererExport(array $activites, array $contexte, string $format): array
             'type_mime' => 'text/csv; charset=UTF-8',
             'nom_fichier' => $nomBase . '.csv',
             'contenu' => contenuCsv($activites),
+        ];
+    }
+    if ($format === 'docx') {
+        return [
+            'type_mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'nom_fichier' => $nomBase . '.docx',
+            'contenu' => contenuDocx($activites, $contexte),
+        ];
+    }
+    if ($format === 'xlsx') {
+        return [
+            'type_mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'nom_fichier' => $nomBase . '.xlsx',
+            'contenu' => contenuXlsx($activites),
+        ];
+    }
+    if ($format === 'tex') {
+        return [
+            'type_mime' => 'application/x-tex; charset=UTF-8',
+            'nom_fichier' => $nomBase . '.tex',
+            'contenu' => contenuLatex($activites, $contexte),
         ];
     }
 
