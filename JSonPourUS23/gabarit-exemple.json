@@ -1,0 +1,18 @@
+{
+    "titre": "Bilan d'activités du laboratoire",
+    "objet": "Ce document récapitule les activités de recherche, d'enseignement et de responsabilité du personnel sur la période choisie.",
+    "rubriques": [
+        {
+            "libelle": "Recherche et publications",
+            "types": ["PROJ_RECH", "PUBLI_ARTICLE", "PUBLI_COMM_ACTES", "PUBLI_OUVRAGE", "PUBLI_CHAPITRE", "CONTRAT"]
+        },
+        {
+            "libelle": "Enseignement et encadrement",
+            "types": ["ENS", "ENCADR_PARTAGE", "THESE_ENCADREMENT", "SOUTENANCE"]
+        },
+        {
+            "libelle": "Responsabilités",
+            "types": ["RESP_COLLECTIVE", "RESP_PEDAGOGIQUE", "ORG_EVENT", "GEST_PLAT"]
+        }
+    ]
+}

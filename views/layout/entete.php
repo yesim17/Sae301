@@ -5,6 +5,7 @@ $menu = [
     'generer_rapport' => 'Mon rapport',
     'declarer'    => 'Déclarer',
     'mes-imports' => 'Mes imports',
+    'tableau-de-bord' => 'Tableau de bord',
     'bilan'       => "Bilan d'équipe",
     'alertes'     => 'Alertes',
     'delegations' => 'Délégations',
