@@ -5,8 +5,8 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
 
 // Les gabarits de rapport et les annexes de carrière sont présentés en deux groupes.
 $groupes = [
-    "Rapport d'activités" => array_filter($gabarits, fn (array $g): bool => empty($g['annexe'])),
-    'Annexes des dossiers de carrière' => array_filter($gabarits, fn (array $g): bool => !empty($g['annexe'])),
+        "Rapport d'activités" => array_filter($gabarits, fn (array $g): bool => empty($g['annexe'])),
+        'Annexes des dossiers de carrière' => array_filter($gabarits, fn (array $g): bool => !empty($g['annexe'])),
 ];
 ?>
 <div class="titre-page">
@@ -72,6 +72,10 @@ $groupes = [
             <?php endforeach; ?>
         </select>
         <?= $erreurChamp('format') ?>
+        <p class="aide">
+            Le fichier Word reprend le rapport avec un graphique des activités par rubrique, le tableur
+            donne une ligne par activité et le fichier LaTeX est prêt à compiler.
+        </p>
     </div>
 
     <p class="aide">

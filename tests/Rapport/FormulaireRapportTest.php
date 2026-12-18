@@ -10,7 +10,7 @@ final class FormulaireRapportTest extends RapportTestCase
 {
     public function testValideLesChampsObligatoiresDuFormulaire(): void
     {
-        $erreurs = validerRapport(['date_debut' => '', 'date_fin' => '', 'gabarit' => '', 'format' => 'docx']);
+        $erreurs = validerRapport(['date_debut' => '', 'date_fin' => '', 'gabarit' => '', 'format' => 'odt']);
 
         self::assertArrayHasKey('date_debut', $erreurs, 'date de début non contrôlée');
         self::assertArrayHasKey('date_fin', $erreurs, 'date de fin non contrôlée');
