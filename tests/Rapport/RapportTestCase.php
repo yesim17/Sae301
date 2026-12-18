@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../config/helpers.php';
 require_once __DIR__ . '/../../model/rapport.php';
 require_once __DIR__ . '/../../model/personnel.php';
 require_once __DIR__ . '/../../controller/Gestionrapport.php';
+require_once __DIR__ . '/../Catalogue/SchemaCatalogue.php';
 
 abstract class RapportTestCase extends TestCase
 {
@@ -105,6 +106,8 @@ abstract class RapportTestCase extends TestCase
                 valeur_precedente TEXT, valeur_nouvelle TEXT
             );"
         );
+        // US-23 : tables des versions de gabarit, lues quand on prépare un rapport.
+        creerTablesUs23($pdo);
 
         $pdo->exec(
             "INSERT INTO personnel (id, nom, prenom, statut, identifiant_scientifique, cree_le, mis_a_jour_le) VALUES

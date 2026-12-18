@@ -92,6 +92,6 @@ final class ExportRapportTest extends RapportTestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        genererExport([], $this->contexteDeTest(), 'docx');
+        genererExport([], $this->contexteDeTest(), 'odt');
     }
 }
