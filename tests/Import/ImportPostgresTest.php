@@ -49,6 +49,9 @@ final class ImportPostgresTest extends TestCase
         foreach (['activite', 'journal', 'notification', 'import_fichier', 'campagne'] as $table) {
             $this->avant[$table] = (int) $this->pdo->query("SELECT COALESCE(MAX(id), 0) FROM $table")->fetchColumn();
         }
+        // Restes d'un lancement interrompu (Ctrl+C, plantage) : on retire Alice, Bruno et la campagne 2019.
+        $this->pdo->exec("DELETE FROM personnel WHERE nom = 'Test' AND (orcid = '" . self::ORCID_ALICE . "' OR identifiant_scientifique = 'TESTIMPORT-BRUNO')");
+        $this->pdo->exec("DELETE FROM campagne WHERE titre = 'Campagne test 2019'");
         // Alice est reconnue par son ORCID, Bruno par son identifiant du laboratoire.
         $this->alice = $this->personnel('Alice', "orcid = '" . self::ORCID_ALICE . "'");
         $this->bruno = $this->personnel('Bruno', "identifiant_scientifique = 'TESTIMPORT-BRUNO'");
