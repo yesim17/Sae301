@@ -94,4 +94,9 @@ return [
     'appel-projets-ajouter' => ['relance', 'ajouterAppelProjets', 'RELANCE_SEND'],
     'appel-projets-retirer' => ['relance', 'retirerAppelProjetsPage', 'RELANCE_SEND'],
     'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
+
+    // US-19 : génération du rapport HCERES, réservée aux responsables (titulaires du rôle Responsable).
+    'hceres'               => ['hceres', 'pageHceres', 'titulaire:RESPONSABLE'],
+    'hceres-demander'      => ['hceres', 'demanderRapportHceres', 'titulaire:RESPONSABLE'],
+    'hceres-telecharger'   => ['hceres', 'telechargerRapportHceres', 'titulaire:RESPONSABLE'],
 ];

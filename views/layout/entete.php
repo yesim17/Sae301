@@ -3,6 +3,7 @@
 $menu = [
     'activites'   => 'menu.activites',
     'generer_rapport' => 'menu.generer_rapport',
+    'hceres'      => 'menu.hceres',
     'declarer'    => 'menu.declarer',
     'mes-imports' => 'menu.mes_imports',
     'tableau-de-bord' => 'menu.tableau_de_bord',

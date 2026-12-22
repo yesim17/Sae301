@@ -25,5 +25,6 @@
  <include file="changelogs/16-tableau-de-bord.sql" relativeToChangelogFile="true"/>
  <include file="changelogs/17-relance-parametrables.sql" relativeToChangelogFile="true"/>
  <include file="changelogs/18-catalogue-gabarits.sql" relativeToChangelogFile="true"/>
+ <include file="changelogs/19-rapport-hceres.sql" relativeToChangelogFile="true"/>
 
 </databaseChangeLog>
