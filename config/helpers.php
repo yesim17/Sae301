@@ -2,6 +2,9 @@
 // config/helpers.php
 // Petites fonctions utilisées par toute l'application.
 
+// Traduction de l'interface : t('section.cle').
+require_once __DIR__ . '/traduction.php';
+
 // ---------- Affichage et navigation ----------
 
 /** Échappe un texte avant de l'afficher dans le HTML (protection XSS). */
@@ -59,7 +62,13 @@ function dateFr(?string $date): string
 
 function dateHeureFr(?string $date): string
 {
-    return $date ? date('d/m/Y à H:i', strtotime($date)) : '';
+    if (!$date) {
+        return '';
+    }
+    return t('commun.date_heure', [
+        '%date%' => date('d/m/Y', strtotime($date)),
+        '%heure%' => date('H:i', strtotime($date)),
+    ]);
 }
 
 /** Nom affiché d'une personne : le nom d'usage remplace le nom s'il existe. */
@@ -117,7 +126,7 @@ function tropLong(string $texte, int $maximum): bool
 function exigerPost(): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        erreur(405, 'Cette action doit être lancée depuis un formulaire.');
+        erreur(405, t('commun.action_depuis_formulaire'));
     }
 }
 

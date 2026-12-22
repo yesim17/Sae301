@@ -8,9 +8,25 @@ $erreursAutres = array_filter(array_keys($erreurs), function ($cle) {
     return strpos($cle, 'participant') !== 0;
 });
 $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreursAutres;
+
+// Catégories du catalogue : mêmes valeurs qu'en base, seul l'affichage est traduit.
+$categoriesTraduites = [
+    'Activités individuelles' => 'activites_individuelles',
+    'Publications' => 'publications',
+    'Encadrement doctoral' => 'encadrement_doctoral',
+    'Contrats et financements' => 'contrats_et_financements',
+    'Production technique' => 'production_technique',
+    'Rayonnement' => 'rayonnement',
+    'Responsabilités' => 'responsabilites',
+];
+$libelleCategorie = function (string $categorie) use ($categoriesTraduites): string {
+    return isset($categoriesTraduites[$categorie])
+        ? t('activite.categorie.' . $categoriesTraduites[$categorie])
+        : $categorie;
+};
 ?>
 <div class="titre-page">
-    <h1>Déclarer une activité</h1>
+    <h1><?= e(t('activite.formulaire.titre')) ?></h1>
 </div>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
@@ -24,61 +40,59 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
               // La personne choisit avec un bouton radio, puis valide : il n'y a qu'un seul bouton d'envoi par choix,
               // pour qu'un appui sur Entrée ne fusionne jamais par erreur. ?>
         <div class="message message-attention" role="alert" id="alerte-doublon">
-            <p><strong>Cette activité a peut-être déjà été déclarée par un collègue.</strong></p>
-            <p>Activités collectives du même type, à moins de <?= (int) ECART_JOURS_DOUBLON ?> jours de votre date, avec un titre proche :</p>
+            <p><strong><?= e(t('activite.doublon.titre')) ?></strong></p>
+            <p><?= e(t('activite.doublon.explication', ['%jours%' => ECART_JOURS_DOUBLON])) ?></p>
             <fieldset class="choix-doublon">
-                <legend>Que voulez-vous faire ?</legend>
+                <legend><?= e(t('activite.doublon.question')) ?></legend>
                 <?php foreach ($doublons as $doublon): ?>
                     <?php if ($doublon['participation_id'] !== null): ?>
-                        <p>« <?= e($doublon['titre']) ?> » du <?= e(dateFr($doublon['date_activite'])) ?>, déclarée par <?= e(nomComplet($doublon)) ?> :
-                            <em>vous y participez déjà.</em></p>
+                        <p><?= e(t('activite.doublon.deja_participe', ['%titre%' => $doublon['titre'], '%date%' => dateFr($doublon['date_activite']), '%nom%' => nomComplet($doublon)])) ?>
+                            <em><?= e(t('activite.doublon.deja_participe_em')) ?></em></p>
                     <?php else: ?>
                         <label>
                             <input type="radio" name="choix_doublon" value="<?= (int) $doublon['id'] ?>">
-                            Rejoindre « <?= e($doublon['titre']) ?> » du <?= e(dateFr($doublon['date_activite'])) ?>, déclarée par <?= e(nomComplet($doublon)) ?>
+                            <?= e(t('activite.doublon.rejoindre', ['%titre%' => $doublon['titre'], '%date%' => dateFr($doublon['date_activite']), '%nom%' => nomComplet($doublon)])) ?>
                         </label>
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <label>
                     <input type="radio" name="choix_doublon" value="creer">
-                    Ce n'est pas la même activité : créer ma déclaration
+                    <?= e(t('activite.doublon.creer')) ?>
                 </label>
             </fieldset>
             <div class="champ">
-                <label for="role_fusion">Votre rôle si vous rejoignez une activité</label>
+                <label for="role_fusion"><?= e(t('activite.doublon.role')) ?></label>
                 <select id="role_fusion" name="role_fusion">
                     <?php foreach (ROLES_PARTICIPATION as $role): ?>
                         <option value="<?= e($role) ?>"<?= $roleFusion === $role ? ' selected' : '' ?>><?= e($role) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <p class="aide">En rejoignant une activité, vous devenez co-participant(e) et votre déclaration n'est pas enregistrée en double.
-                Vos co-participants ne sont pas ajoutés à cette activité (son déclarant gère sa liste) : ils seront remis sur votre déclaration
-                si vous annulez la fusion depuis la page de l'activité.</p>
-            <button type="submit" class="bouton">Valider mon choix</button>
+            <p class="aide"><?= e(t('activite.doublon.aide')) ?></p>
+            <button type="submit" class="bouton"><?= e(t('activite.doublon.valider')) ?></button>
         </div>
     <?php endif; ?>
 
     <fieldset class="choix-nature">
-        <legend>Nature de l'activité</legend>
-        <label><input type="radio" name="mode" value="individuelle"<?= $valeurs['mode'] === 'individuelle' ? ' checked' : '' ?>> Individuelle</label>
-        <label><input type="radio" name="mode" value="collective"<?= $valeurs['mode'] === 'collective' ? ' checked' : '' ?>> Collective</label>
+        <legend><?= e(t('activite.formulaire.nature_legend')) ?></legend>
+        <label><input type="radio" name="mode" value="individuelle"<?= $valeurs['mode'] === 'individuelle' ? ' checked' : '' ?>> <?= e(t('activite.nature.individuelle')) ?></label>
+        <label><input type="radio" name="mode" value="collective"<?= $valeurs['mode'] === 'collective' ? ' checked' : '' ?>> <?= e(t('activite.nature.collective')) ?></label>
     </fieldset>
 
-    <div class="onglets" role="tablist" aria-label="Sections de la déclaration">
-        <button type="button" role="tab" id="onglet-infos" aria-controls="panneau-infos" aria-selected="true">Informations</button>
+    <div class="onglets" role="tablist" aria-label="<?= e(t('activite.formulaire.sections')) ?>">
+        <button type="button" role="tab" id="onglet-infos" aria-controls="panneau-infos" aria-selected="true"><?= e(t('activite.formulaire.onglet_infos')) ?></button>
         <button type="button" role="tab" id="onglet-co" aria-controls="panneau-co" aria-selected="false"
-                <?= $valeurs['mode'] === 'collective' ? '' : 'disabled' ?>>Co-participants</button>
+                <?= $valeurs['mode'] === 'collective' ? '' : 'disabled' ?>><?= e(t('activite.formulaire.onglet_co')) ?></button>
     </div>
 
     <div id="panneau-infos" role="tabpanel" aria-labelledby="onglet-infos">
         <div class="champ">
-            <label for="type_activite_id">Type d'activité <span class="requis">*</span></label>
+            <label for="type_activite_id"><?= e(t('activite.formulaire.type_activite')) ?> <span class="requis">*</span></label>
             <select id="type_activite_id" name="type_activite_id">
-                <option value="">Choisir dans le catalogue</option>
+                <option value=""><?= e(t('activite.formulaire.choisir_catalogue')) ?></option>
                 <?php // Menu regroupé par catégorie. data-collectif : seuls ces types restent proposés en mode « collective » (assets/app.js). ?>
                 <?php foreach (typesParCategorie($types) as $categorie => $typesDeLaCategorie): ?>
-                    <optgroup label="<?= e($categorie) ?>">
+                    <optgroup label="<?= e($libelleCategorie($categorie)) ?>">
                         <?php foreach ($typesDeLaCategorie as $type): ?>
                             <option value="<?= (int) $type['id'] ?>"<?= !empty($type['est_collectif']) ? ' data-collectif="1"' : '' ?><?= $valeurs['type_activite_id'] === (int) $type['id'] ? ' selected' : '' ?>><?= e($type['libelle']) ?></option>
                         <?php endforeach; ?>
@@ -89,21 +103,21 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
         </div>
 
         <div class="champ">
-            <label for="titre">Titre <span class="requis">*</span></label>
+            <label for="titre"><?= e(t('activite.colonne.titre')) ?> <span class="requis">*</span></label>
             <input type="text" id="titre" name="titre" maxlength="255" value="<?= e($valeurs['titre']) ?>">
             <?= $erreurChamp('titre') ?>
         </div>
 
         <div class="champ">
-            <label for="date_activite">Date <span class="requis">*</span></label>
+            <label for="date_activite"><?= e(t('activite.colonne.date')) ?> <span class="requis">*</span></label>
             <input type="date" id="date_activite" name="date_activite" value="<?= e($valeurs['date_activite']) ?>">
             <?= $erreurChamp('date_activite') ?>
         </div>
 
         <div class="champ">
-            <label for="structure_id">Structure</label>
+            <label for="structure_id"><?= e(t('activite.detail.structure')) ?></label>
             <select id="structure_id" name="structure_id">
-                <option value="">Aucune</option>
+                <option value=""><?= e(t('activite.commun.aucune')) ?></option>
                 <?php foreach ($structures as $structure): ?>
                     <option value="<?= (int) $structure['id'] ?>"<?= $valeurs['structure_id'] === (int) $structure['id'] ? ' selected' : '' ?>><?= e($structure['nom']) ?></option>
                 <?php endforeach; ?>
@@ -125,7 +139,7 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
                         <?php $id = 'specifique-' . (int) $type['id'] . '-' . $nom; ?>
                         <div class="champ">
                             <label for="<?= e($id) ?>">
-                                <?= e($champ['libelle']) ?>
+                                <?= e(t('activite.champ.' . $type['code'] . '.' . $nom)) ?>
                                 <?php if ($champ['obligatoire']): ?><span class="requis">*</span><?php endif; ?>
                             </label>
                             <input id="<?= e($id) ?>" name="specifiques[<?= e($nom) ?>]"
@@ -140,13 +154,13 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
         <?php endforeach; ?>
 
         <div class="champ">
-            <label for="description">Description</label>
+            <label for="description"><?= e(t('activite.detail.description')) ?></label>
             <textarea id="description" name="description" rows="4"><?= e($valeurs['description']) ?></textarea>
         </div>
     </div>
 
     <div id="panneau-co" role="tabpanel" aria-labelledby="onglet-co" hidden>
-        <p class="aide">Chaque personne ajoutée reçoit une alerte pour confirmer ou refuser sa participation.</p>
+        <p class="aide"><?= e(t('activite.formulaire.aide_participants')) ?></p>
         <?= $erreurChamp('participants') ?>
 
         <div id="liste-participants">
@@ -156,7 +170,7 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
             <?php endforeach; ?>
         </div>
         <button type="button" id="ajouter-participant" class="bouton bouton-secondaire"
-                data-prochain="<?= count($valeurs['participants']) ?>">Ajouter un co-participant</button>
+                data-prochain="<?= count($valeurs['participants']) ?>"><?= e(t('activite.formulaire.ajouter_participant')) ?></button>
 
         <template id="modele-participant">
             <?php
@@ -169,7 +183,7 @@ $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreu
     </div>
 
     <div class="actions-formulaire">
-        <button type="submit" class="bouton">Enregistrer la déclaration</button>
-        <a class="bouton bouton-secondaire" href="<?= e(lien('activites')) ?>">Annuler</a>
+        <button type="submit" class="bouton"><?= e(t('activite.formulaire.enregistrer')) ?></button>
+        <a class="bouton bouton-secondaire" href="<?= e(lien('activites')) ?>"><?= e(t('activite.formulaire.annuler')) ?></a>
     </div>
 </form>

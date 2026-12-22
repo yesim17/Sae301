@@ -1,57 +1,52 @@
-
-
 <?php
 // Page du journal : qui a fait quoi, quand, et quelle était la valeur précédente.
 ?>
 <div class="titre-page">
-    <h1>Journal des actions</h1>
+    <h1><?= e(t('journal.titre')) ?></h1>
 </div>
 
 <p class="aide">
-    Chaque création, modification ou suppression est enregistrée automatiquement avec son auteur,
-    sa date et la valeur précédente, ainsi que chaque consultation du dossier d'une autre personne.
-    Le site ne permet ni de modifier ni de supprimer une entrée : elles sont effacées automatiquement au bout d'un an.
-    Seules les <?= (int) LIMITE_AFFICHAGE_JOURNAL ?> entrées les plus récentes sont affichées.
+    <?= e(t('journal.aide', ['%limite%' => (int) LIMITE_AFFICHAGE_JOURNAL])) ?>
 </p>
 
 <form class="filtres carte" method="get" action="index.php">
     <input type="hidden" name="page" value="journal">
     <div class="champ">
-        <label for="action">Action</label>
+        <label for="action"><?= e(t('journal.filtre.action')) ?></label>
         <select id="action" name="action">
-            <option value="">Toutes</option>
+            <option value=""><?= e(t('journal.filtre.toutes')) ?></option>
             <?php foreach (ACTIONS_JOURNAL as $code => $libelle): ?>
-                <option value="<?= e($code) ?>"<?= $filtres['action'] === $code ? ' selected' : '' ?>><?= e($libelle) ?></option>
+                <option value="<?= e($code) ?>"<?= $filtres['action'] === $code ? ' selected' : '' ?>><?= e(t('journal.action.' . $code)) ?></option>
             <?php endforeach; ?>
         </select>
     </div>
     <div class="champ">
-        <label for="objet">Élément</label>
+        <label for="objet"><?= e(t('journal.filtre.element')) ?></label>
         <select id="objet" name="objet">
-            <option value="">Tous</option>
+            <option value=""><?= e(t('journal.filtre.tous')) ?></option>
             <?php foreach (OBJETS_JOURNAL as $code => $libelle): ?>
-                <option value="<?= e($code) ?>"<?= $filtres['objet'] === $code ? ' selected' : '' ?>><?= e($libelle) ?></option>
+                <option value="<?= e($code) ?>"<?= $filtres['objet'] === $code ? ' selected' : '' ?>><?= e(t('journal.objet.' . $code)) ?></option>
             <?php endforeach; ?>
         </select>
     </div>
     <div class="actions-filtres">
-        <button type="submit" class="bouton">Filtrer</button>
-        <a class="bouton bouton-secondaire" href="<?= e(lien('journal')) ?>">Réinitialiser</a>
+        <button type="submit" class="bouton"><?= e(t('journal.filtre.filtrer')) ?></button>
+        <a class="bouton bouton-secondaire" href="<?= e(lien('journal')) ?>"><?= e(t('journal.filtre.reinitialiser')) ?></a>
     </div>
 </form>
 
 <?php if (!$entrees): ?>
-    <p class="vide carte">Aucune entrée dans le journal.</p>
+    <p class="vide carte"><?= e(t('journal.vide')) ?></p>
 <?php else: ?>
     <div class="tableau-defilant carte">
         <table>
             <thead>
                 <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Auteur</th>
-                    <th scope="col">Action</th>
-                    <th scope="col">Élément</th>
-                    <th scope="col">Détail</th>
+                    <th scope="col"><?= e(t('journal.colonne.date')) ?></th>
+                    <th scope="col"><?= e(t('journal.colonne.auteur')) ?></th>
+                    <th scope="col"><?= e(t('journal.colonne.action')) ?></th>
+                    <th scope="col"><?= e(t('journal.colonne.element')) ?></th>
+                    <th scope="col"><?= e(t('journal.colonne.detail')) ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -61,18 +56,18 @@
                         <td class="sans-retour"><?= e(dateHeureFr($entree['date_action'])) ?></td>
                         <td>
                             <?php if ($entree['auteur_id'] === null): ?>
-                                <em>Automatique</em>
+                                <em><?= e(t('journal.automatique')) ?></em>
                             <?php elseif ($entree['prenom'] === null): ?>
-                                Profil n° <?= (int) $entree['auteur_id'] ?>
+                                <?= e(t('journal.profil_numero', ['%id%' => (int) $entree['auteur_id']])) ?>
                             <?php else: ?>
                                 <?= e(libellePersonnel($entree)) ?>
                             <?php endif; ?>
                         </td>
-                        <td><?= e(ACTIONS_JOURNAL[$entree['action']] ?? $entree['action']) ?></td>
+                        <td><?= e(t('journal.action.' . $entree['action'])) ?></td>
                         <td>
-                            <?= e(OBJETS_JOURNAL[$entree['objet']] ?? $entree['objet']) ?>
+                            <?= e(t('journal.objet.' . $entree['objet'])) ?>
                             <?php if ($entree['objet_id'] !== null): ?>
-                                <span class="aide">n° <?= (int) $entree['objet_id'] ?></span>
+                                <span class="aide"><?= e(t('journal.numero', ['%id%' => (int) $entree['objet_id']])) ?></span>
                             <?php endif; ?>
                         </td>
                         <td>

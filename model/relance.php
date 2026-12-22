@@ -52,17 +52,17 @@ function reglagesRelance(PDO $pdo): array
 function validerReglagesRelance(array $saisie): array
 {
     $libelles = [
-        'seuil_inactivite_jours' => "La durée d'inactivité",
-        'fenetre_rappel_jours' => "Le délai avant l'échéance",
-        'delai_entre_relances_jours' => "Le délai entre deux relances",
-        'periodicite_envoi_jours' => "La périodicité de l'envoi automatique",
+        'seuil_inactivite_jours' => t('relance.libelle_seuil_inactivite'),
+        'fenetre_rappel_jours' => t('relance.libelle_fenetre_rappel'),
+        'delai_entre_relances_jours' => t('relance.libelle_delai_entre_relances'),
+        'periodicite_envoi_jours' => t('relance.libelle_periodicite_envoi'),
     ];
     $valeurs = [];
     $erreurs = [];
     foreach ($libelles as $nom => $libelle) {
         $brut = trim((string) ($saisie[$nom] ?? ''));
         if (!ctype_digit($brut) || strlen($brut) > 4 || (int) $brut < 1 || (int) $brut > DUREE_MAX_REGLAGE_JOURS) {
-            $erreurs[] = $libelle . ' doit être un nombre entier de jours, entre 1 et ' . DUREE_MAX_REGLAGE_JOURS . '.';
+            $erreurs[] = t('relance.erreur_duree', ['%libelle%' => $libelle, '%max%' => DUREE_MAX_REGLAGE_JOURS]);
             continue;
         }
         $valeurs[$nom] = (int) $brut;
@@ -288,17 +288,17 @@ function validerAppelProjets(string $titre, string $dateRetour, array $destinata
     $aujourdhui ??= date('Y-m-d');
     $erreurs = [];
     if ($titre === '') {
-        $erreurs[] = "Le titre de l'appel à projets est obligatoire.";
+        $erreurs[] = t('relance.erreur_titre_obligatoire');
     } elseif (tropLong($titre, TITRE_APPEL_PROJETS_MAX)) {
-        $erreurs[] = 'Le titre est trop long (' . TITRE_APPEL_PROJETS_MAX . ' caractères au maximum).';
+        $erreurs[] = t('relance.erreur_titre_trop_long', ['%max%' => TITRE_APPEL_PROJETS_MAX]);
     }
     if (!dateValide($dateRetour)) {
-        $erreurs[] = 'La date de retour est invalide.';
+        $erreurs[] = t('relance.erreur_date_invalide');
     } elseif ($dateRetour < $aujourdhui) {
-        $erreurs[] = 'La date de retour ne peut pas être dans le passé.';
+        $erreurs[] = t('relance.erreur_date_passee');
     }
     if (!$destinataires) {
-        $erreurs[] = 'Choisissez au moins un personnel concerné par cet appel.';
+        $erreurs[] = t('relance.erreur_destinataire');
     }
     return $erreurs;
 }

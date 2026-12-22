@@ -559,10 +559,10 @@ function ligneDepuisReference(array $reference): array
 function erreurFormatBibtex(string $texte): ?string
 {
     if (strpos($texte, "\0") !== false) {
-        return "Format non supporté : ce fichier n'est pas un fichier texte BibTeX (.bib).";
+        return t('import.format_bibtex_non_texte');
     }
     if (!lireBibtex($texte)) {
-        return 'Format non supporté : aucune référence BibTeX (par exemple @article{...}) dans ce fichier.';
+        return t('import.format_bibtex_aucune_reference');
     }
     return null;
 }
@@ -618,11 +618,11 @@ function entetesEnseignement(array $valeurs): array
 function erreurFormatEnseignement(string $texte): ?string
 {
     if (strpos($texte, "\0") !== false) {
-        return "Format non supporté : ce fichier n'est pas un fichier texte CSV (un fichier Excel doit être enregistré au format CSV).";
+        return t('import.format_csv_non_texte');
     }
     $lignes = lireCsv($texte);
     if (count($lignes) < 2) {
-        return 'Le fichier ne contient aucune ligne de données sous la ligne des noms de colonnes.';
+        return t('import.format_csv_sans_donnees');
     }
     $entetes = entetesEnseignement($lignes[0]['valeurs']);
     $manquantes = [];
@@ -632,8 +632,10 @@ function erreurFormatEnseignement(string $texte): ?string
         }
     }
     if ($manquantes) {
-        return 'Format non supporté : colonne(s) obligatoire(s) absente(s) de la première ligne : '
-            . implode(', ', $manquantes) . '. Colonnes attendues : ' . implode(';', array_keys(COLONNES_ENSEIGNEMENT)) . '.';
+        return t('import.format_csv_colonnes_absentes', [
+            '%manquantes%' => implode(', ', $manquantes),
+            '%attendues%' => implode(';', array_keys(COLONNES_ENSEIGNEMENT)),
+        ]);
     }
     return null;
 }

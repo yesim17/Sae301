@@ -20,7 +20,7 @@ const PERMISSIONS_SCIENTIFIQUES = ['ACTIVITE_COMPARE', 'JOURNAL_VIEW'];
 /** Message affiché au gestionnaire RH quand une page lui montrerait le contenu scientifique d'une activité. */
 function messageContenuScientifiqueRefuse(): string
 {
-    return "Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique des activités.";
+    return t('droits.refus.contenu_scientifique');
 }
 
 /**
@@ -67,8 +67,7 @@ function messageRefus(PDO $pdo, string $droit): string
         $requete = $pdo->prepare('SELECT libelle FROM role WHERE code = :code');
         $requete->execute(['code' => $code]);
         $libelle = $requete->fetchColumn() ?: $code;
-        return "Accès refusé : cette page est réservée aux titulaires du rôle « $libelle ». "
-            . 'Un rôle reçu par délégation ne suffit pas.';
+        return t('droits.refus.titulaire', ['%role%' => $libelle]);
     }
 
     $requete = $pdo->prepare('SELECT libelle FROM permission WHERE code = :code');
@@ -77,10 +76,9 @@ function messageRefus(PDO $pdo, string $droit): string
 
     $utilisateur = moi();
     if (in_array($droit, PERMISSIONS_SCIENTIFIQUES, true) && $utilisateur !== null && !$utilisateur['acces_scientifique']) {
-        return rtrim(messageContenuScientifiqueRefuse(), '.') . " (permission « $libelle »).";
+        return t('droits.refus.permission_scientifique', ['%permission%' => $libelle]);
     }
-    return "Action refusée : la matrice des droits n'accorde pas la permission « $libelle » à votre rôle. "
-        . "Demandez-la à un administrateur fonctionnel, ou une délégation à un collègue qui la détient.";
+    return t('droits.refus.permission', ['%permission%' => $libelle]);
 }
 
 /**
