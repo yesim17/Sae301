@@ -54,7 +54,8 @@ p { margin: 0 0 .5rem; }
     background: var(--carte);
     border-bottom: 1px solid var(--bordure);
 }
-.marque { color: var(--texte); font-weight: 700; text-decoration: none; }
+.marque { display: flex; align-items: center; gap: .6rem; color: var(--texte); font-weight: 700; text-decoration: none; }
+.logo { height: 48px; width: auto; }
 .menu { display: flex; flex-wrap: wrap; gap: .25rem; flex: 1; }
 .menu a {
     padding: .35rem .6rem;
