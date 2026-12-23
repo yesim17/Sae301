@@ -36,7 +36,10 @@ $autreLangue = $langue === 'fr' ? 'en' : 'fr';
 </head>
 <body>
 <header class="entete">
-    <a class="marque" href="index.php"><?= e(t('app.titre')) ?></a>
+    <a class="marque" href="index.php">
+        <img class="logo" src="assets/img/logo-uphf.png" alt="UPHF">
+        <?= e(t('app.titre')) ?>
+    </a>
     <?php if ($utilisateurConnecte !== null): ?>
         <nav class="menu" aria-label="<?= e(t('app.menu_principal')) ?>">
             <?php foreach ($menu as $cible => $cleLibelle): ?>

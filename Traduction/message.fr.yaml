@@ -6,6 +6,7 @@ app:
 menu:
   activites: 'Mon dossier'
   generer_rapport: 'Mon rapport'
+  hceres: 'HCERES'
   declarer: Déclarer
   mes_imports: 'Mes imports'
   tableau_de_bord: 'Tableau de bord'

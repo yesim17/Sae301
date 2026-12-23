@@ -6,6 +6,7 @@ app:
 menu:
   activites: 'My record'
   generer_rapport: 'My report'
+  hceres: 'HCERES'
   declarer: Declare
   mes_imports: 'My imports'
   tableau_de_bord: Dashboard
