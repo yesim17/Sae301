@@ -1,7 +1,11 @@
 <?php
+// controller/hceres.php
+// rapport HCERES
+// la demande est mise en attente et le script crée le fichier Word
 
 require_once __DIR__ . '/../model/hceres.php';
 
+// formulaire et dernières demandes
 function pageHceres(PDO $pdo): void
 {
     $utilisateur = moi();
@@ -13,6 +17,7 @@ function pageHceres(PDO $pdo): void
     ]);
 }
 
+// enregistre une demande de rapport
 function demanderRapportHceres(PDO $pdo): void
 {
     exigerPost();
@@ -20,17 +25,19 @@ function demanderRapportHceres(PDO $pdo): void
     $dateDebut = post('date_debut');
     $dateFin = post('date_fin');
 
+    // dates valides et fin après le début
     $erreurs = [];
     if ($dateDebut === '' || !dateValide($dateDebut)) {
-        $erreurs['date_debut'] = 'Date de début invalide.';
+        $erreurs['date_debut'] = t('hceres.erreur.date_debut');
     }
     if ($dateFin === '' || !dateValide($dateFin)) {
-        $erreurs['date_fin'] = 'Date de fin invalide.';
+        $erreurs['date_fin'] = t('hceres.erreur.date_fin');
     }
     if (empty($erreurs) && $dateDebut > $dateFin) {
-        $erreurs['date_fin'] = 'La date de fin doit être après la date de début.';
+        $erreurs['date_fin'] = t('hceres.erreur.periode');
     }
 
+    // erreur donc on réaffiche avec les dates saisies
     if (!empty($erreurs)) {
         $demandes = demandesRapportHceresPourPersonnel($pdo, (int) $utilisateur['id']);
         afficher('hceres/index', [
@@ -41,40 +48,42 @@ function demanderRapportHceres(PDO $pdo): void
         return;
     }
 
+    // campagnes encore ouvertes donc on garde un avertissement
     $campagnes = campagnesNonCloseesSurPeriode($pdo, $dateDebut, $dateFin);
     $avertissement = construireAvertissement($campagnes);
 
     creerDemandeRapportHceres($pdo, (int) $utilisateur['id'], $dateDebut, $dateFin, $avertissement);
 
-    $message = "Votre demande a bien été prise en compte. "
-        . "Le rapport est généré en tâche de fond. "
-        . "Un lien de téléchargement vous sera envoyé par e-mail dès qu'il est prêt.";
+    $message = t('hceres.demande_enregistree');
     if ($avertissement !== null) {
         $message .= " " . $avertissement;
     }
-    ajouterFlash('succes', $message);
+    flash('succes', $message);
     rediriger('hceres');
 }
 
+// télécharge un rapport prêt
 function telechargerRapportHceres(PDO $pdo): void
 {
     $id = (int) ($_GET['id'] ?? 0);
     $utilisateur = moi();
     $demande = demandeRapportHceresParId($pdo, $id);
 
+    // seulement la personne qui l'a demandé
     if ($demande === null || (int) $demande['demande_par'] !== (int) $utilisateur['id']) {
-        erreur(404, 'Rapport introuvable.');
+        erreur(404, t('hceres.erreur.introuvable'));
         return;
     }
     if ($demande['statut'] !== 'pret') {
-        erreur(409, 'Ce rapport n\'est pas encore prêt.');
+        erreur(409, t('hceres.erreur.pas_pret'));
         return;
     }
     if (empty($demande['chemin_fichier']) || !is_file($demande['chemin_fichier'])) {
-        erreur(404, 'Fichier du rapport introuvable.');
+        erreur(404, t('hceres.erreur.fichier_introuvable'));
         return;
     }
 
+    // le navigateur télécharge le fichier au lieu de l'ouvrir
     header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     header('Content-Disposition: attachment; filename="rapport-hceres-' . $id . '.docx"');
     header('Content-Length: ' . filesize($demande['chemin_fichier']));

@@ -1,5 +1,10 @@
+# fichiers avec nos mots de passe
 /bddliquibase/liquibase.properties
 /config/param.php
+# dossiers de Composer et PHPUnit
 /vendor/
 .phpunit.cache/
+# user stories gardées en local
 UserStory.md
+# rapports HCERES générés qui ne vont pas sur GitHub
+/stockage/
