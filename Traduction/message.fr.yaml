@@ -1,5 +1,5 @@
-# Textes de l'interface en français (langue par défaut et langue de repli).
-# Chaque clé est appelée dans le code par t('section.cle').
+# textes du site en français
+# on les appelle dans le code avec t
 app:
   titre: 'Suivi des activités'
   menu_principal: 'Menu principal'
@@ -93,6 +93,8 @@ activite:
     confirme: Confirmé
     refuse: Refusé
   detail:
+    vient_import: "Cette activité vient d'un import."
+    completer: 'La compléter'
     retour: 'Retour au dossier'
     declaree_par: 'Déclarée par'
     structure: Structure
@@ -398,6 +400,113 @@ campagne:
     personne_inconnue: "Cette personne n'existe pas ou son profil est désactivé."
     deja_tous: 'Cette campagne est déjà rouverte pour tout le monde.'
     deja_personne: 'Cette campagne est déjà rouverte pour cette personne.'
+catalogue:
+  actif: 'Actif'
+  desactive: 'Désactivé'
+  desactiver: 'Désactiver'
+  reactiver: 'Réactiver'
+  enregistrer: 'Enregistrer'
+  enregistrer_version: 'Enregistrer (nouvelle version)'
+  format:
+    texte: 'Texte'
+    nombre: 'Nombre positif'
+    date: 'Date'
+  index:
+    titre: "Catalogue d'activités"
+    ajouter_type: 'Ajouter un type'
+    aide: "Les types d'activité sont regroupés par catégorie. Un type déjà utilisé ne peut pas être supprimé, seulement désactivé : les déclarations existantes gardent leur type. Chaque modification d'un type ou de ses champs crée une nouvelle version, et les anciennes versions restent consultables."
+    categories: 'Catégories'
+    nom_categorie: 'Nom de la catégorie'
+    active: 'Active'
+    nouvelle_categorie: 'Nouvelle catégorie'
+    ajouter_categorie: 'Ajouter la catégorie'
+    aucun_type: 'Aucun type dans cette catégorie.'
+    declarations: 'Déclarations'
+    etat: 'État'
+  type:
+    titre_version: '%libelle% (version %version%)'
+    titre_ajout: "Ajouter un type d'activité"
+    retour: 'Retour au catalogue'
+    code_aide: 'Majuscules, chiffres et tirets bas. Le code ne change plus après la création.'
+    libelle: 'Nom du type'
+    categorie: 'Catégorie'
+    desactivee: 'désactivée'
+    collectif: 'Activité collective (proposée en mode « collective »)'
+    motif: "Motif de la modification (gardé dans l'historique)"
+    creer: 'Créer le type'
+    etat_titre: 'Désactiver ou supprimer'
+    usages_debut: 'Ce type est utilisé par'
+    usages_un: "enregistrement (déclarations, fusions, lignes d'import)."
+    usages_plusieurs: "enregistrements (déclarations, fusions, lignes d'import)."
+    non_supprimable: 'Il ne peut pas être supprimé : seule la désactivation est possible.'
+    supprimable: "Il n'a jamais servi : il peut être supprimé."
+    desactiver_type: 'Désactiver ce type'
+    reactiver_type: 'Réactiver ce type'
+    supprimer_type: 'Supprimer ce type'
+    champs_titre: 'Champs de la déclaration'
+    champs_aide: "Les champs de base sont fixés par l'application. Vous pouvez ajouter des champs : un champ obligatoire n'est exigé que pour les déclarations créées à partir de sa date d'effet, donc les formulaires déjà enregistrés restent valides."
+    champs_base: 'Champs de base'
+    obligatoire_min: 'obligatoire'
+    champs_ajoutes: 'Champs ajoutés'
+    aucun_champ: 'Aucun champ ajouté.'
+    libelle_champ: 'Libellé'
+    nom_technique_deux_points: 'Nom technique :'
+    date_effet: "Date d'effet"
+    ordre: 'Ordre'
+    obligatoire: 'Obligatoire'
+    ajouter_champ_titre: 'Ajouter un champ'
+    nom_technique: 'Nom technique'
+    nom_aide: 'Minuscules, chiffres et tirets bas, par exemple'
+    ajouter_champ: 'Ajouter le champ'
+    versions_titre: 'Historique des versions'
+    auteur: 'Auteur'
+    motif_colonne: 'Motif'
+    contenu: 'Contenu à cette version'
+    actuelle: 'actuelle'
+    automatique: 'Automatique'
+    actif_min: 'actif'
+    desactive_min: 'désactivé'
+    champs_ajoutes_deux_points: 'Champs ajoutés :'
+    obligatoire_des: '(obligatoire dès le %date%)'
+  message:
+    categorie_ajoutee: 'Catégorie ajoutée.'
+    categorie_enregistree: 'Catégorie enregistrée.'
+    type_cree: "Type d'activité créé (version 1)."
+    rien_change: "Rien n'a changé : aucune nouvelle version."
+    type_enregistre: 'Type enregistré : version %numero% créée.'
+    type_reactive: 'Type réactivé : il réapparaît dans le formulaire de déclaration.'
+    type_desactive: 'Type désactivé : il ne sera plus proposé, les déclarations existantes le gardent.'
+    type_supprime: "Type d'activité supprimé."
+    champ_ajoute: 'Champ ajouté : nouvelle version du type.'
+    champ_ajoute_obligatoire: "Il n'est exigé que pour les déclarations créées à partir du %date%."
+    champ_modifie: 'Champ modifié : nouvelle version du type.'
+    champ_reactive: 'Champ réactivé.'
+    champ_desactive: "Champ désactivé : il n'est plus demandé, les déclarations existantes le gardent."
+  erreur:
+    type_inexistant: "Ce type d'activité n'existe pas."
+    champ_inexistant: "Ce champ n'existe pas."
+    categorie_obligatoire: 'Le nom de la catégorie est obligatoire.'
+    categorie_trop_longue: 'Le nom de la catégorie ne doit pas dépasser 50 caractères.'
+    categorie_existe: 'Une catégorie porte déjà ce nom.'
+    categorie_inexistante: "Cette catégorie n'existe pas."
+    code_obligatoire: 'Le code est obligatoire.'
+    code_format: 'Le code doit commencer par une lettre majuscule et ne contenir que des majuscules, des chiffres et des tirets bas (2 à 50 caractères).'
+    code_pris: 'Ce code est déjà utilisé par un autre type.'
+    libelle_obligatoire: 'Le nom du type est obligatoire.'
+    libelle_trop_long: 'Le nom du type ne doit pas dépasser 255 caractères.'
+    description_trop_longue: 'La description ne doit pas dépasser 1000 caractères.'
+    categorie_choisir: 'Choisissez une catégorie de la liste.'
+    categorie_desactivee: 'Cette catégorie est désactivée : choisissez-en une autre.'
+    type_utilise_un: 'Ce type est déjà utilisé (1 enregistrement) : il ne peut pas être supprimé, seulement désactivé. Les déclarations existantes gardent leur type.'
+    type_utilise_plusieurs: 'Ce type est déjà utilisé (%n% enregistrements) : il ne peut pas être supprimé, seulement désactivé. Les déclarations existantes gardent leur type.'
+    nom_format: 'Le nom technique doit commencer par une lettre minuscule et ne contenir que des minuscules, des chiffres et des tirets bas (2 à 40 caractères).'
+    nom_champ_base: "Ce nom est déjà celui d'un champ de base de ce type."
+    nom_pris: 'Ce type a déjà un champ de ce nom.'
+    libelle_champ_obligatoire: 'Le libellé est obligatoire.'
+    libelle_champ_trop_long: 'Le libellé ne doit pas dépasser 255 caractères.'
+    format_choisir: 'Choisissez un format dans la liste.'
+    date_effet_invalide: "La date d'effet n'est pas valide."
+    ordre_invalide: "L'ordre doit être compris entre 0 et 999."
 comparaison:
   titre: 'Comparaison de périodes'
   aide: "Comparez l'évolution des activités soumises entre deux campagnes, pour le niveau de l'organisation de votre choix (laboratoire, département ou groupe, avec tout ce qui est en dessous)."
@@ -411,7 +520,7 @@ comparaison:
   insuffisant_titre: 'Données insuffisantes'
   insuffisant_texte: 'pour comparer ces deux périodes.'
   graphique_titre: "Activités par type d'activité"
-  resume: '%type% : %entite%. %titre_a% : %total_a% activité(s) — %titre_b% : %total_b% activité(s)'
+  resume: '%type% : %entite%. %titre_a% : %total_a% activité(s) - %titre_b% : %total_b% activité(s)'
   exporter_png: 'Exporter en PNG'
   legende_pleine: '(couleur pleine)'
   legende_claire: '(couleur claire)'
@@ -478,6 +587,168 @@ droits:
     titulaire: 'Accès refusé : cette page est réservée aux titulaires du rôle « %role% ». Un rôle reçu par délégation ne suffit pas.'
     permission_scientifique: "Accès refusé : le gestionnaire RH n'a jamais accès au contenu scientifique des activités (permission « %permission% »)."
     permission: "Action refusée : la matrice des droits n'accorde pas la permission « %permission% » à votre rôle. Demandez-la à un administrateur fonctionnel, ou une délégation à un collègue qui la détient."
+gabarit:
+  aucun_type: 'aucun type'
+  rubrique_format: '%libelle% : %codes%'
+  statut:
+    BROUILLON: 'Brouillon (pas encore activé)'
+    ACTIF: 'Version active'
+    ARCHIVE: 'Archivée'
+  index:
+    titre: 'Gabarits documentaires'
+    aide: "Un gabarit donne la mise en page d'un document (titre, objet, rubriques). Chaque nouveau fichier chargé crée une version en brouillon, vérifiée avant son activation. Quand une nouvelle version est activée, l'ancienne est archivée : un bilan sur une période passée utilise la version qui était active à la fin de cette période."
+    liste_titre: 'Gabarits'
+    gabarit: 'Gabarit'
+    statut: 'Statut concerné'
+    version_active: 'Version active'
+    origine: "Mise en page d'origine"
+    rapport_simple: 'Rapport simple'
+    en_brouillon: '(%n% en brouillon)'
+    correspondance: 'Correspondance'
+    creation_titre: 'Ajouter un gabarit'
+    nom: 'Nom'
+    creer: 'Créer le gabarit'
+  version:
+    retour: 'Retour aux gabarits'
+    courante_titre: "Mise en page utilisée aujourd'hui"
+    sans_rubriques: "Ce gabarit n'a pas de rubriques : il produit un rapport simple. Chargez un fichier pour lui donner une mise en page."
+    version_n: 'Version %n%'
+    origine_application: "Mise en page d'origine de l'application"
+    modifier_correspondance: 'Modifier la correspondance types / rubriques'
+    chargement_titre: 'Charger un nouveau fichier'
+    json_format: 'Fichier JSON :'
+    json_brouillon: "Le fichier est gardé en brouillon : il n'est utilisé qu'après vérification et activation."
+    json_exemple: 'Un exemple est fourni dans'
+    fichier: 'Fichier de gabarit (.json)'
+    charger: 'Charger en brouillon'
+    aucune_version: "Aucune version chargée : c'est la mise en page d'origine qui est utilisée."
+    etat: 'État'
+    fichier_colonne: 'Fichier'
+    chargee_le: 'Chargée le'
+    active_du: 'Active du'
+    active: 'Active'
+    brouillon: 'Brouillon'
+    archivee: 'Archivée'
+    au: 'au %date%'
+    consulter: 'Consulter'
+    invalide: 'Invalide : %erreurs%'
+    activer: 'Vérifier et activer'
+    abandonner: 'Abandonner'
+  contenu:
+    titre: '%libelle%, version %n%'
+    retour: 'Retour aux versions'
+    etat: 'État :'
+    chargee_le: 'Chargée le %date%.'
+    active_depuis: 'Active depuis le %date%'
+    archivee_le: ', archivée le %date%'
+    invalide: 'Cette version est invalide, elle ne peut pas être activée :'
+    valide: 'Cette version est valide : elle peut être activée.'
+    fichier: 'Contenu du fichier'
+  correspondance:
+    titre: 'Correspondance types / rubriques'
+    retour: 'Retour au gabarit'
+    gabarit: 'Gabarit :'
+    aide: "Chaque type d'activité est rangé dans une seule rubrique. Un type sans rubrique va dans « %autres% »."
+    aide_version: "Enregistrer crée une nouvelle version, activée tout de suite ; l'ancienne est archivée et reste utilisée pour les bilans sur les périodes passées."
+    sans_rubriques: "Ce gabarit n'a pas encore de rubriques. Chargez d'abord un fichier de gabarit depuis la page du gabarit."
+    version_actuelle: 'Version actuelle :'
+    origine: "mise en page d'origine"
+    type: "Type d'activité"
+    rubrique: 'Rubrique'
+    aucune_rubrique: '%autres% (aucune rubrique)'
+  message:
+    cree: 'Gabarit créé. Chargez maintenant son fichier de mise en page.'
+    choisir_fichier: 'Choisissez un fichier de gabarit (.json).'
+    trop_gros: 'Fichier trop gros : %taille% Ko au maximum.'
+    non_recu: "Le fichier n'a pas pu être reçu. Réessayez."
+    format: 'Format non supporté : seuls les fichiers .json sont acceptés.'
+    charge: "Fichier chargé en brouillon. Vérifiez-le puis activez-le : tant qu'il n'est pas activé, il n'est pas utilisé."
+    activation_refusee: 'Activation refusée : le gabarit est invalide.'
+    activee: 'Version %n% activée. La version précédente est archivée et reste utilisée pour les bilans rétroactifs.'
+    brouillon_abandonne: 'Brouillon abandonné.'
+    correspondance_enregistree: 'Correspondance enregistrée : nouvelle version du gabarit, activée. La précédente est archivée.'
+  erreur:
+    inexistant: "Ce gabarit n'existe pas."
+    version_inexistante: "Cette version n'existe pas."
+    code_format: 'Le code doit commencer par une lettre majuscule et ne contenir que des majuscules, des chiffres et des tirets bas (2 à 50 caractères).'
+    code_pris: 'Ce code est déjà utilisé par un autre gabarit.'
+    libelle_obligatoire: 'Le nom du gabarit est obligatoire.'
+    libelle_trop_long: 'Le nom du gabarit ne doit pas dépasser 255 caractères.'
+    statut_obligatoire: 'Le statut concerné est obligatoire.'
+    statut_trop_long: 'Le statut ne doit pas dépasser 100 caractères.'
+    description_trop_longue: 'La description ne doit pas dépasser 1000 caractères.'
+    fichier_vide: 'Le fichier est vide.'
+    fichier_trop_gros: 'Le fichier est trop gros (%taille% Ko au maximum).'
+    fichier_encodage: "Le fichier est corrompu ou n'est pas encodé en UTF-8 : il ne peut pas être chargé."
+    fichier_octets_nuls: 'Le fichier est corrompu (il contient des octets nuls).'
+    non_utf8: "Le fichier n'est pas encodé en UTF-8 : il est corrompu."
+    json_invalide: "Le fichier n'est pas un JSON valide (il est corrompu ou incomplet) : il faut un objet avec les clés « titre », « objet » et « rubriques »."
+    json_liste: 'Le fichier doit contenir un objet JSON (avec « titre », « objet » et « rubriques »), pas une liste.'
+    titre_manquant: 'Le titre est manquant ou vide (clé « titre »).'
+    titre_trop_long: 'Le titre ne doit pas dépasser 255 caractères.'
+    objet_manquant: "L'objet est manquant ou vide (clé « objet »)."
+    objet_trop_long: "L'objet ne doit pas dépasser 2000 caractères."
+    rubrique_aucune: 'Il faut au moins une rubrique (clé « rubriques », une liste).'
+    rubriques_trop: 'Un gabarit ne peut pas avoir plus de 30 rubriques.'
+    rubrique_libelle_manquant: 'Rubrique %n% : le libellé est manquant ou vide.'
+    rubrique_libelle_trop_long: 'Rubrique %n% : le libellé ne doit pas dépasser 255 caractères.'
+    rubrique_reservee: 'Rubrique %n% : « %autres% » est réservée (elle reçoit automatiquement les types non rangés).'
+    rubrique_doublon: 'Rubrique %n% : le libellé « %libelle% » est déjà utilisé par une autre rubrique.'
+    rubrique_sans_types: 'Rubrique « %libelle% » : la liste « types » est manquante.'
+    rubrique_type_inconnu: "Rubrique « %libelle% » : le type d'activité « %code% » n'existe pas dans le catalogue."
+    type_deux_rubriques: 'Le type « %code% » est rangé dans deux rubriques (« %premiere% » et « %libelle% »).'
+    activation_brouillon: 'Seule une version en brouillon peut être activée. Pour revenir à une ancienne mise en page, chargez à nouveau son fichier.'
+    abandon_brouillon: 'Seule une version en brouillon peut être abandonnée : une version active ou archivée est conservée pour les bilans rétroactifs.'
+    sans_rubriques: "Ce gabarit n'a pas encore de rubriques : chargez d'abord un fichier de gabarit."
+    type_inexistant: "Un des types d'activité n'existe pas."
+    rubrique_inexistante: "La rubrique « %libelle% » n'existe pas dans ce gabarit."
+hceres:
+  titre: 'Rapport HCERES'
+  intro: "Générez le rapport d'évaluation du laboratoire selon le guide HCERES en vigueur. Le rapport est créé en tâche de fond. Le lien de téléchargement apparaît dans « Mes demandes » dès qu'il est prêt."
+  date_debut: 'Date de début'
+  date_fin: 'Date de fin'
+  bouton: 'Lancer la génération'
+  mes_demandes: 'Mes demandes'
+  aucune_demande: 'Aucune demande pour le moment.'
+  colonne:
+    periode: Période
+    statut: Statut
+    avertissement: Avertissement
+    demandee_le: 'Demandée le'
+    telechargement: Téléchargement
+  periode: '%debut% au %fin%'
+  statut:
+    en_attente: 'En attente'
+    en_cours: 'En cours de génération'
+    pret: Prêt
+    erreur: Erreur
+  telecharger: Télécharger
+  erreur_inconnue: 'Erreur inconnue'
+  demande_enregistree: "Votre demande a bien été prise en compte. Le rapport est généré en tâche de fond. Le lien de téléchargement apparaîtra dans « Mes demandes » dès qu'il sera prêt."
+  avertissement_une: 'Les données peuvent être instables : %nombre% campagne non clôturée sur la période (%noms%).'
+  avertissement_plusieurs: 'Les données peuvent être instables : %nombre% campagnes non clôturées sur la période (%noms%).'
+  erreur:
+    date_debut: 'Date de début invalide.'
+    date_fin: 'Date de fin invalide.'
+    periode: 'La date de fin doit être après la date de début.'
+    introuvable: 'Rapport introuvable.'
+    pas_pret: "Ce rapport n'est pas encore prêt."
+    fichier_introuvable: 'Fichier du rapport introuvable.'
+  document:
+    titre: 'Rapport HCERES'
+    sous_titre: 'Évaluation du laboratoire du %debut% au %fin%'
+    avertissement: 'Avertissement : %texte%'
+    presentation_titre: '1. Présentation du laboratoire'
+    presentation_texte: 'Ce rapport consolide les données du laboratoire sur la période demandée. Il suit la structure attendue par le guide HCERES en vigueur : effectifs, production scientifique, activités.'
+    effectifs_titre: '2. Effectifs par statut'
+    aucun_effectif: 'Aucun effectif à afficher.'
+    production_titre: '3. Production scientifique'
+    nombre_publications: 'Nombre de publications sur la période : %nombre%'
+    activites_titre: '4. Activités par type'
+    total_activites: "Nombre total d'activités : %nombre%"
+    aucune_activite: 'Aucune activité sur la période.'
+    statut_non_renseigne: 'Non renseigné'
+    type_non_classe: 'Non classé'
 import:
   erreur_identifiant_invalide: "L'identifiant %libelle% « %saisi% » n'est pas valide (exemple : %exemple%)."
   erreur_identifiant_pris: "L'identifiant %libelle% %valeur% est déjà enregistré dans le profil de %profil%."
@@ -490,6 +761,159 @@ import:
   format_csv_non_texte: "Format non supporté : ce fichier n'est pas un fichier texte CSV (un fichier Excel doit être enregistré au format CSV)."
   format_csv_sans_donnees: 'Le fichier ne contient aucune ligne de données sous la ligne des noms de colonnes.'
   format_csv_colonnes_absentes: 'Format non supporté : colonne(s) obligatoire(s) absente(s) de la première ligne : %manquantes%. Colonnes attendues : %attendues%.'
+  previsualiser: "Prévisualiser l'import"
+  aucun_import: 'Aucun import pour le moment.'
+  nature:
+    PUBLICATION: 'Publications'
+    ENSEIGNEMENT: 'Enseignement'
+  statut:
+    PREVISUALISE: 'À valider'
+    VALIDE: 'Validé'
+    ANNULE: 'Annulé'
+  mes:
+    titre: 'Mes imports'
+    intro: "Importez vos publications au lieu de les saisir une à une. Rien n'est enregistré avant votre validation : vous voyez d'abord ce qui a été trouvé et le rapport des anomalies."
+    identifiants_titre: 'Mes identifiants de chercheur'
+    identifiants_aide: "Ils servent à retrouver vos publications dans HAL et à rattacher à votre dossier les données importées (publications, enseignements transmis par l'établissement)."
+    identifiants_enregistrer: 'Enregistrer mes identifiants'
+    importer_titre: 'Importer mes publications'
+    fichier_titre: 'Depuis un fichier bibliographique'
+    fichier_aide: 'Fichier BibTeX (.bib) de %taille% Mo au maximum, exporté depuis HAL, Zotero, Google Scholar… Types reconnus : %types%.'
+    fichier_bibtex: 'Fichier BibTeX'
+    hal_titre: 'Depuis HAL, avec mon identifiant'
+    hal_sans_identifiant: "Enregistrez d'abord votre ORCID, votre IdHAL ou votre IdRef ci-dessus."
+    hal_bouton: 'Avec mon %libelle% (%valeur%)'
+    hal_aide: 'Le site interroge HAL : il faut que le serveur ait accès à Internet.'
+    importees_titre: 'Données importées dans mon dossier'
+    importees_aide: 'Elles arrivent en brouillon : contrôlez-les, complétez-les si besoin, puis soumettez-les depuis « Mon dossier ». Attention : un nouvel import de la même donnée remplace ses valeurs.'
+    aucune_importee: 'Aucune donnée importée pour le moment.'
+    completer: 'Compléter'
+    historique_titre: 'Historique de mes imports'
+  historique:
+    fichier: 'Fichier ou source'
+    importe_par: 'Importé par'
+    lignes: 'Lignes'
+    en_erreur: 'En erreur'
+    rapport: 'Rapport'
+    voir_rapport: 'Voir le rapport'
+  completer:
+    titre: 'Compléter une donnée importée'
+    retour: 'Retour à mes imports'
+    aide: "Type : %type%. Corrigez ou complétez ce que l'import a apporté, puis soumettez l'activité depuis « Mon dossier ». Un nouvel import de la même donnée remplacerait ces valeurs."
+    enregistrer: 'Enregistrer'
+    voir_activite: "Voir l'activité"
+  enseignement:
+    titre: "Import des données d'enseignement"
+    format_titre: 'Fichier attendu'
+    format_aide: 'Un fichier CSV (séparateur point-virgule ou virgule) de %taille% Mo au maximum. Depuis Excel : « Enregistrer sous » puis « CSV ». La première ligne nomme les colonnes :'
+    colonne: 'Colonne'
+    contenu: 'Contenu'
+    exemple: 'Exemple'
+    col_identifiant: "ORCID, IdHAL, IdRef ou identifiant du laboratoire de l'enseignant"
+    col_date: "Date de l'enseignement (JJ/MM/AAAA ou AAAA-MM-JJ)"
+    col_enseignement: 'Intitulé du cours'
+    col_heures: 'Volume horaire'
+    col_type: 'CM, TD, TP…'
+    col_formation: 'Formation ou groupe'
+    exemple_enseignement: 'R3.07 SQL dans un langage de programmation'
+    exemple_formation: 'BUT Informatique 2e année'
+    aide: "Une ligne d'un personnel inexistant est signalée puis ignorée. Le même enseignement (même intitulé, type, formation et date) importé une deuxième fois met à jour ses heures au lieu de créer un doublon."
+    envoi_titre: 'Importer un fichier'
+    fichier_csv: 'Fichier CSV'
+    historique_titre: "Imports d'enseignement"
+  rapport:
+    prevu:
+      CREATION: 'Sera ajoutée'
+      MISE_A_JOUR: 'Mettra à jour'
+      IDENTIQUE: 'Déjà à jour'
+    fait:
+      CREATION: 'Ajoutée'
+      MISE_A_JOUR: 'Mise à jour'
+      IDENTIQUE: 'Déjà à jour'
+    titre_previsualisation: "Prévisualisation de l'import"
+    titre_compte_rendu: "Compte rendu de l'import"
+    retour: 'Retour aux imports'
+    nature: 'Nature'
+    dossier: 'Dossier concerné'
+    par_le: '%nom%, le %date%'
+    le: 'le %date%'
+    annule_le: 'Annulé le'
+    resume_total: 'ligne(s) lue(s)'
+    a_ajouter: 'à ajouter'
+    ajoutees: 'ajoutée(s)'
+    a_mettre_a_jour: 'à mettre à jour'
+    mises_a_jour: 'mise(s) à jour'
+    deja_a_jour: 'déjà à jour'
+    en_erreur: 'en erreur (ignorée(s))'
+    avertissement: 'avec un avertissement'
+    attention: "Rien n'est encore enregistré. En validant, seules les lignes sans erreur sont enregistrées, en brouillon, dans le dossier du personnel concerné. Les lignes en erreur (en rouge) sont ignorées."
+    valider: "Valider l'import (%n% ligne(s))"
+    abandonner: 'Abandonner'
+    annuler: 'Annuler cet import'
+    annuler_aide: "Retire des dossiers les activités ajoutées par cet import et remet les anciennes valeurs de celles qu'il a mises à jour. Impossible si la campagne de la période est close."
+    annule: 'Cet import a été annulé : ses données ont été retirées des dossiers.'
+    lignes_titre: 'Rapport ligne par ligne'
+    lignes_aide: 'N° : numéro de la ligne (CSV) ou de la référence (BibTeX) dans le fichier.'
+    numero: 'N°'
+    personnel: 'Personnel'
+    resultat: 'Résultat'
+    anomalies: 'Anomalies'
+    inconnu: 'inconnu'
+    ignoree: 'Ignorée'
+    voir: 'voir'
+  message:
+    choisir_fichier: 'Choisissez un fichier à importer.'
+    trop_volumineux: 'Fichier trop volumineux : %taille% Mo au maximum.'
+    non_recu: "Le fichier n'a pas pu être reçu. Réessayez."
+    format: 'Format non supporté%extension% : seuls les fichiers %acceptes% sont acceptés.'
+    inexistant: "Cet import n'existe pas."
+    acces_refuse: "Accès refusé : cet import concerne les publications d'une autre personne."
+    identifiants_enregistres: 'Identifiants enregistrés.'
+    identifiant_inconnu: 'Identifiant inconnu.'
+    identifiant_absent: "Enregistrez d'abord votre %libelle% dans « Mes identifiants de chercheur »."
+    hal_sans_reponse: "HAL n'a pas répondu (le serveur n'a peut-être pas accès à Internet). Vous pouvez exporter vos publications depuis HAL au format BibTeX, puis importer ce fichier."
+    hal_aucune: "HAL ne connaît aucune publication pour l'identifiant %libelle% %valeur%."
+    plus_en_attente: "Cet import n'est plus en attente de validation."
+    lignes_ignorees: '%n% ligne(s) en erreur ignorée(s)'
+    valide: 'Import validé : %detail%.'
+    aucune_donnee: 'aucune donnée enregistrée'
+    annule: 'Import annulé : ses données ont été retirées des dossiers, les anciennes valeurs sont rétablies.'
+    abandonne: "Import abandonné : rien n'a été enregistré."
+    plus_abandonnable: "Cet import n'est plus en attente de validation : il ne peut plus être abandonné."
+    activite_inexistante: "Cette activité n'existe pas, n'a pas été importée dans votre dossier, ou a déjà été soumise."
+    titre_obligatoire: 'Le titre est obligatoire.'
+    titre_trop_long: 'Le titre ne doit pas dépasser 255 caractères.'
+    date_invalide: "La date n'est pas valide."
+    description_trop_longue: 'La description ne doit pas dépasser 5000 caractères.'
+    completee: 'Activité complétée. Pensez à la soumettre depuis « Mon dossier » quand elle est prête.'
+  anomalie:
+    non_reconnue: 'Impossible de reconnaître cette donnée : titre ou date manquant.'
+    trop_long: 'Fichier trop long : seules les %max% premières lignes sont lues (%total% au total). Découpez le fichier et importez la suite séparément.'
+    personnel_inexistant: "Personnel inexistant : aucun profil ne porte l'identifiant « %identifiant% »."
+    personnel_inexistant_ligne: "Personnel inexistant : aucun profil ne porte l'identifiant « %identifiant% ». La ligne sera ignorée."
+    autre_personne: "Cette référence porte l'identifiant de %nom% : on ne peut importer que ses propres publications."
+    doublon_fichier: 'Doublon : même publication que la référence n° %numero% du fichier.'
+    doublon_dossier: 'Doublon : cette publication est déjà dans votre dossier (activité n° %id%).'
+    profil_desactive: 'Le profil de %nom% est désactivé.'
+    doublon_enseignement: 'Doublon : même enseignement que la ligne %ligne% du fichier.'
+    non_enregistree: 'Non enregistrée : %message%'
+    bibtex_mal_fermee: 'Référence @%type% mal fermée : il manque une accolade « } ».'
+    bibtex_mal_ecrite: 'Référence @%type% mal écrite : chaque champ doit avoir la forme nom = {valeur}.'
+    titre_manquant: 'Titre manquant.'
+    titre_raccourci: 'Titre raccourci à 255 caractères.'
+    annee_invalide: 'Année de publication manquante ou invalide.'
+    type_non_pris: 'Type de document « @%type% » non pris en charge (acceptés : %acceptes%).'
+    champ_manquant: 'Champ obligatoire manquant : « %champ% ».'
+    identifiant_manquant: 'Identifiant du personnel manquant.'
+    date_invalide: 'Date invalide « %date% » : écrivez JJ/MM/AAAA ou AAAA-MM-JJ.'
+    heures_invalides: "Nombre d'heures invalide « %heures% » : un nombre positif est attendu."
+    intitule_manquant: "Intitulé de l'enseignement manquant."
+    type_trop_long: 'Type ou formation trop long (20 et 255 caractères au maximum).'
+    intitule_raccourci: 'Intitulé raccourci à 255 caractères.'
+  progression:
+    envoi: 'Envoi du fichier : %pourcent% %'
+    recu: 'Fichier reçu : lecture et contrôle des lignes en cours…'
+    echec: "L'envoi a échoué. Vérifiez votre connexion puis réessayez."
 journal:
   titre: 'Journal des actions'
   aide: "Chaque création, modification ou suppression est enregistrée automatiquement avec son auteur, sa date et la valeur précédente, ainsi que chaque consultation du dossier d'une autre personne. Le site ne permet ni de modifier ni de supprimer une entrée : elles sont effacées automatiquement au bout d'un an. Seules les %limite% entrées les plus récentes sont affichées."
@@ -519,6 +943,9 @@ journal:
     SUPPRESSION: Suppression
     CONSULTATION: Consultation
   objet:
+    categorie_activite: "Catégorie du catalogue d'activités"
+    type_activite_champ: "Champ d'un type d'activité"
+    gabarit_version: 'Version de gabarit'
     personnel: Profil
     personnel_role: "Rôle d'un profil"
     personnel_statut_historique: 'Historique de statut'
@@ -751,7 +1178,7 @@ rapport:
     gabarit_utilise: 'Il est établi selon le gabarit « %gabarit% » réservé au statut « %statut% ».'
     annexe_liee: 'Annexe liée au statut :'
     contenu: "Y figurent les activités déclarées par l'intéressé et les activités collectives auxquelles sa participation est confirmée ; les brouillons et les participations non confirmées en sont exclus."
-    rubrique_confirmees: '— Activités confirmées sur la période'
+    rubrique_confirmees: '- Activités confirmées sur la période'
     nombre_activite: '%nombre% activité'
     nombre_activites: '%nombre% activités'
     aucune_activite_periode: 'Aucune activité confirmée sur cette période.'
