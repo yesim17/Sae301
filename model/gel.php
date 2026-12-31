@@ -1,29 +1,27 @@
 <?php
 // model/gel.php
-// US-14 : gel des campagnes clôturées et réouverture exceptionnelle.
-//
-// Une période est gelée quand une campagne qui la couvre est clôturée (avant terme ou arrivée à échéance),
-// sauf si une réouverture en cours concerne tout le monde ou la personne concernée.
-// Le blocage est fait ici, dans le modèle : toutes les fonctions qui écrivent une activité ou une
-// participation appellent verifierPeriodeModifiable() ou verifierParticipationModifiable() avant d'écrire.
-// Ainsi, aucune page (ni une API ajoutée plus tard, qui passerait par ces fonctions) ne peut contourner le gel.
+// gel des campagnes fermées et réouverture
+// une période est gelée si une campagne qui la couvre est fermée
+// sauf si une réouverture vise tout le monde ou la personne
+// toutes les fonctions qui écrivent passent par ici donc aucune page ne peut passer à côté
 
 require_once __DIR__ . '/journal.php';
 
+// longueur max du motif
 const LONGUEUR_MAX_MOTIF_REOUVERTURE = 500;
 
-/** Écriture refusée parce que la période est gelée. index.php l'affiche avec un message clair. */
+// exception quand on écrit dans une période gelée
 class PeriodeGeleeException extends RuntimeException
 {
 }
 
-/** Une campagne est gelée dès qu'elle est clôturée avant terme ou arrivée à échéance. */
+// vrai si la campagne est fermée ou finie
 function campagneGelee(array $campagne): bool
 {
     return !$campagne['est_actif'] || $campagne['date_fin'] < date('Y-m-d');
 }
 
-/** Campagne qui gèle cette date pour cette personne (id, titre, dates), ou null si la date est modifiable. */
+// campagne qui gèle cette date pour cette personne ou null
 function campagneGelantLaPeriode(PDO $pdo, string $date, int $personnelId): ?array
 {
     $requete = $pdo->prepare(
@@ -45,6 +43,7 @@ function campagneGelantLaPeriode(PDO $pdo, string $date, int $personnelId): ?arr
     return $campagne ?: null;
 }
 
+// message du gel avec le nom et les dates
 function messagePeriodeGelee(array $campagne): string
 {
     return t('campagne.gel.message', [
@@ -54,7 +53,7 @@ function messagePeriodeGelee(array $campagne): string
     ]);
 }
 
-/** Refuse l'écriture (exception) si la date est gelée pour cette personne. */
+// bloque si la date est gelée
 function verifierPeriodeModifiable(PDO $pdo, string $date, int $personnelId): void
 {
     $campagne = campagneGelantLaPeriode($pdo, $date, $personnelId);
@@ -63,10 +62,7 @@ function verifierPeriodeModifiable(PDO $pdo, string $date, int $personnelId): vo
     }
 }
 
-/**
- * Refuse l'écriture d'une participation si la période de l'activité est gelée à la fois pour le déclarant
- * et pour le participant : une réouverture ciblée sur l'un des deux suffit à autoriser la correction.
- */
+// bloque si la période est gelée pour le déclarant et le participant
 function verifierParticipationModifiable(PDO $pdo, int $activiteId, int $participantId): void
 {
     $requete = $pdo->prepare('SELECT date_activite, personnel_id FROM activite WHERE id = :id');
@@ -82,7 +78,7 @@ function verifierParticipationModifiable(PDO $pdo, int $activiteId, int $partici
     }
 }
 
-/** Parmi les activités choisies, garde les brouillons du déclarant que le gel n'empêche pas de soumettre. */
+// brouillons qu'on peut encore soumettre
 function brouillonsNonGeles(PDO $pdo, array $ids, int $declarant): array
 {
     $gardes = [];
@@ -100,7 +96,7 @@ function brouillonsNonGeles(PDO $pdo, array $ids, int $declarant): array
     return $gardes;
 }
 
-/** Nombre de brouillons de la sélection que le gel empêche de soumettre. */
+// nombre de brouillons bloqués par le gel
 function compterBrouillonsGeles(PDO $pdo, array $ids, int $declarant): int
 {
     $brouillons = 0;
@@ -114,7 +110,7 @@ function compterBrouillonsGeles(PDO $pdo, array $ids, int $declarant): int
     return $brouillons - count(brouillonsNonGeles($pdo, $ids, $declarant));
 }
 
-/** Réouvertures en cours, groupées par campagne : [idCampagne => [réouvertures]]. */
+// réouvertures en cours rangées par campagne
 function reouverturesActives(PDO $pdo): array
 {
     $requete = $pdo->query(
@@ -133,7 +129,7 @@ function reouverturesActives(PDO $pdo): array
     return $parCampagne;
 }
 
-/** Historique des réouvertures (en cours ou refermées), les plus récentes d'abord. */
+// historique des réouvertures
 function historiqueReouvertures(PDO $pdo, int $limite = 50): array
 {
     $requete = $pdo->prepare(
@@ -157,19 +153,17 @@ function historiqueReouvertures(PDO $pdo, int $limite = 50): array
             'prenom' => $ligne['cible_prenom'], 'nom' => $ligne['cible_nom'],
             'nom_usage' => $ligne['cible_nom_usage'], 'identifiant_scientifique' => $ligne['cible_identifiant'],
         ]);
-        $ligne['par_libelle'] = $ligne['par_nom'] === null ? '—' : nomComplet([
+        $ligne['par_libelle'] = $ligne['par_nom'] === null ? '-' : nomComplet([
             'prenom' => $ligne['par_prenom'], 'nom' => $ligne['par_nom'], 'nom_usage' => $ligne['par_nom_usage'],
         ]);
     }
     return $lignes;
 }
 
-/**
- * Rouvre exceptionnellement une campagne gelée, pour tout le monde ($cibleId = null) ou pour une seule personne.
- * Renvoie un message d'erreur, ou null si la réouverture est enregistrée (et inscrite au journal).
- */
+// rouvre une campagne gelée pour tout le monde ou une personne
 function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $motif, int $parId): ?string
 {
+    // motif obligatoire
     if (trim($motif) === '') {
         return t('campagne.gel.motif_obligatoire');
     }
@@ -177,6 +171,7 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
         return t('campagne.gel.motif_trop_long', ['%maximum%' => LONGUEUR_MAX_MOTIF_REOUVERTURE]);
     }
 
+    // la campagne doit être gelée
     $requete = $pdo->prepare('SELECT id, est_actif, date_fin FROM campagne WHERE id = :id');
     $requete->execute(['id' => $campagneId]);
     $campagne = $requete->fetch();
@@ -188,6 +183,7 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
         return t('campagne.gel.pas_gelee');
     }
 
+    // la personne visée doit être active
     if ($cibleId !== null) {
         $requete = $pdo->prepare('SELECT COUNT(*) FROM personnel WHERE id = :id AND est_actif = TRUE');
         $requete->execute(['id' => $cibleId]);
@@ -196,6 +192,7 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
         }
     }
 
+    // pas deux réouvertures pour la même personne
     $requete = $pdo->prepare('SELECT personnel_cible_id FROM campagne_reouverture WHERE campagne_id = :id AND ferme_le IS NULL');
     $requete->execute(['id' => $campagneId]);
     foreach ($requete->fetchAll(PDO::FETCH_COLUMN) as $existante) {
@@ -215,12 +212,12 @@ function rouvrirCampagneGelee(PDO $pdo, int $campagneId, ?int $cibleId, string $
     $requete->execute(['campagne' => $campagneId, 'cible' => $cibleId, 'motif' => trim($motif), 'par' => $parId]);
     $id = (int) $requete->fetchColumn();
     $requete->closeCursor();
-    // Le journal garde qui a rouvert, quand, et pourquoi (le motif est dans la ligne enregistrée).
+    // le journal garde qui a rouvert et pourquoi
     journaliserChangement($pdo, 'campagne_reouverture', ['id' => $id], null);
     return null;
 }
 
-/** Referme une réouverture en cours : la période est de nouveau gelée. */
+// referme une réouverture
 function regelerReouverture(PDO $pdo, int $id, int $parId): bool
 {
     $avant = ligneJournal($pdo, 'campagne_reouverture', ['id' => $id]);

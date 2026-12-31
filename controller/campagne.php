@@ -1,19 +1,26 @@
 <?php
 // controller/campagne.php
+// campagnes création clôture et réouverture
 require_once __DIR__ . '/../model/campagne.php';
 
+// nature de la campagne traduite seulement à l'affichage
+function libelleNature(string $nature): string
+{
+    $cles = ['Saisie des activités' => 'saisie', 'Validation annuelle' => 'validation', 'Autre' => 'autre'];
+    return isset($cles[$nature]) ? t('campagne.nature.' . $cles[$nature]) : $nature;
+}
+
+// vérifie une campagne avant de la créer
 function validerCampagne(array $v, PDO $pdo): array
 {
     $erreurs = [];
 
-    // Erreurs sur le titre
     if ($v['titre'] === '') {
         $erreurs['titre'] = t('campagne.erreur.titre_vide');
     } elseif (tropLong($v['titre'], 255)) {
         $erreurs['titre'] = t('campagne.erreur.titre_long');
     }
 
-    // Erreurs sur la période et la nature
     if ($v['periode_reference'] === '') {
         $erreurs['periode_reference'] = t('campagne.erreur.periode_vide');
     }
@@ -21,7 +28,6 @@ function validerCampagne(array $v, PDO $pdo): array
         $erreurs['nature'] = t('campagne.erreur.nature_vide');
     }
 
-    // Erreurs d'oubli sur les dates
     if (!dateValide($v['date_debut'])) {
         $erreurs['date_debut'] = t('campagne.erreur.date_debut');
     }
@@ -29,18 +35,19 @@ function validerCampagne(array $v, PDO $pdo): array
         $erreurs['date_fin'] = t('campagne.erreur.date_fin');
     }
 
-    // Règle US : La clôture antérieure à l'ouverture est refusée
+    // la clôture ne peut pas être avant l'ouverture
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin']) && $v['date_fin'] < $v['date_debut']) {
         $erreurs['date_fin'] = t('campagne.erreur.date_ordre');
     }
 
-    // Règle US : Chevauchement bloqué pour une même nature
+    // deux campagnes de même nature ne doivent pas se chevaucher
     if (empty($erreurs) && verifierChevauchementCampagne($pdo, $v['nature'], $v['date_debut'], $v['date_fin'])) {
-        $erreurs['nature'] = t('campagne.erreur.chevauchement', ['%nature%' => $v['nature']]);
+        $erreurs['nature'] = t('campagne.erreur.chevauchement', ['%nature%' => libelleNature($v['nature'])]);
     }
 
     return $erreurs;
 }
+// liste des campagnes et création
 function pageCampagnes(PDO $pdo): void
 {
     $erreurs = [];
@@ -72,7 +79,6 @@ function pageCampagnes(PDO $pdo): void
             flash('succes', t('campagne.flash.creee', ['%titre%' => $valeurs['titre']]));
             rediriger('campagnes');
         } else {
-            // Message global plus clair en haut de page
             flash('erreur', t('campagne.flash.echec'));
         }
     }
@@ -88,6 +94,7 @@ function pageCampagnes(PDO $pdo): void
 }
 
 
+// clôture une campagne
 function cloturerCampagne(PDO $pdo): void
 {
     exigerPost();
@@ -99,11 +106,12 @@ function cloturerCampagne(PDO $pdo): void
     rediriger('campagnes');
 }
 
-/** US-14 : rouvre exceptionnellement une campagne gelée (tout le monde, ou une seule personne). */
+// rouvre une campagne gelée pour tout le monde ou une personne
 function rouvrirCampagne(PDO $pdo): void
 {
     exigerPost();
 
+    // vide veut dire tout le monde
     $cible = post('personnel_cible_id');
     $cibleId = $cible === '' ? null : idDepuis($cible);
     if ($cible !== '' && $cibleId === 0) {
@@ -122,7 +130,7 @@ function rouvrirCampagne(PDO $pdo): void
     rediriger('campagnes');
 }
 
-/** US-14 : referme une réouverture exceptionnelle, la période est de nouveau gelée. */
+// referme une réouverture
 function regelerCampagne(PDO $pdo): void
 {
     exigerPost();

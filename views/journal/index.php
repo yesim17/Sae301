@@ -1,5 +1,6 @@
 <?php
-// Page du journal : qui a fait quoi, quand, et quelle était la valeur précédente.
+// views/journal/index.php
+// journal avec qui a fait quoi et l'ancienne valeur
 ?>
 <div class="titre-page">
     <h1><?= e(t('journal.titre')) ?></h1>
@@ -9,6 +10,7 @@
     <?= e(t('journal.aide', ['%limite%' => (int) LIMITE_AFFICHAGE_JOURNAL])) ?>
 </p>
 
+<?php // filtres en GET ?>
 <form class="filtres carte" method="get" action="index.php">
     <input type="hidden" name="page" value="journal">
     <div class="champ">
@@ -55,6 +57,7 @@
                     <tr>
                         <td class="sans-retour"><?= e(dateHeureFr($entree['date_action'])) ?></td>
                         <td>
+                            <?php // auteur automatique ou supprimé ou son nom ?>
                             <?php if ($entree['auteur_id'] === null): ?>
                                 <em><?= e(t('journal.automatique')) ?></em>
                             <?php elseif ($entree['prenom'] === null): ?>
@@ -71,8 +74,9 @@
                             <?php endif; ?>
                         </td>
                         <td>
+                            <?php // champs qui ont changé avec avant et après ?>
                             <?php if (!$differences): ?>
-                                <span class="aide">—</span>
+                                <span class="aide">-</span>
                             <?php else: ?>
                                 <ul class="details-journal">
                                     <?php foreach ($differences as $champ => $valeurs): ?>

@@ -1,20 +1,21 @@
 <?php
-// US-15 : tableau de bord consolidé du responsable.
-// Variables : $entites (périmètre du responsable), $reglages (période, entité, colonnes, tri, exclus),
-// $erreurs, $tableau (résultat de tableauDeBord()), $lignes (lignes du tableau, déjà triées).
+// views/tableau/index.php
+// tableau de bord du responsable
 $entite = $tableau['entite'];
-// Libellé traduit du type de périmètre : « Groupe », puis « groupe » à l'intérieur d'une phrase.
+// type du périmètre avec et sans majuscule
 $typeEntiteMaj = t('tableau.type.' . $entite['type_entite']);
 $typeEntite = mb_strtolower($typeEntiteMaj, 'UTF-8');
-// Ce que contient une ligne du tableau : un département, un groupe ou une personne.
+// ce qu'est une ligne du tableau
 $cleLigne = ['LABORATOIRE' => 'departement', 'DEPARTEMENT' => 'groupe', 'GROUPE' => 'personnel'][$entite['type_entite']];
 $libelleLignes = t('tableau.ligne.' . $cleLigne);
 $lignesAuPluriel = t('tableau.lignes.' . $cleLigne);
+// écart entre la somme des lignes et le total
+// une activité partagée compte deux fois dans la somme mais une fois dans le total
 $ecartActivites = $tableau['somme']['total'] - $tableau['total']['total'];
 $ecartEffectif = $tableau['somme']['effectif'] - $tableau['total']['effectif'];
 $vide = $tableau['total']['effectif'] === 0;
 
-// Position de chaque colonne dans le formulaire : celles affichées d'abord, dans leur ordre, puis les autres.
+// position de chaque colonne dans le formulaire
 $positions = [];
 foreach ($reglages['colonnes'] as $rang => $colonne) {
     $positions[$colonne] = $rang + 1;
@@ -28,7 +29,7 @@ foreach (array_keys(COLONNES_TABLEAU_BORD) as $colonne) {
 }
 asort($positions);
 
-/** En-tête d'une colonne : un bouton qui trie, et l'indication du tri en cours pour les lecteurs d'écran. */
+// en-tête qui trie la colonne
 $enTete = function (string $cle, string $libelle) use ($reglages): string {
     $active = $reglages['tri'] === $cle;
     $triAria = $active ? ($reglages['sens'] === 'ASC' ? 'ascending' : 'descending') : 'none';
@@ -46,6 +47,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
+<?php // tout est dans un seul formulaire ?>
 <form method="post" action="<?= e(lien('tableau-de-bord')) ?>" novalidate>
     <?= champCsrf() ?>
 
@@ -67,7 +69,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
                 <select id="entite" name="entite">
                     <?php foreach ($entites as $choix): ?>
                         <option value="<?= (int) $choix['id'] ?>"<?= (int) $choix['id'] === (int) $reglages['entite_id'] ? ' selected' : '' ?>>
-                            <?= e(t('tableau.type.' . $choix['type_entite']) . ' — ' . $choix['nom']) ?>
+                            <?= e(t('tableau.type.' . $choix['type_entite']) . ' - ' . $choix['nom']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -77,6 +79,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
         <button type="submit" class="bouton"><?= e(t('tableau.afficher')) ?></button>
     </section>
 
+    <?php // les quatre chiffres principaux ?>
     <ul class="indicateurs" aria-label="<?= e(t('tableau.indicateurs_aria', ['%type%' => $typeEntite, '%nom%' => $entite['nom']])) ?>">
         <li class="indicateur"><span class="chiffre"><?= $tableau['total']['effectif'] ?></span> <?= e(t('tableau.effectif')) ?></li>
         <li class="indicateur"><span class="chiffre"><?= count($tableau['entrees']) ?></span> <?= e(t('tableau.entrees_nb')) ?></li>
@@ -90,8 +93,9 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
         </div>
     <?php endif; ?>
 
+    <?php // tableau des volumes avec la somme et le total ?>
     <section class="carte" aria-labelledby="titre-volumes">
-        <h2 id="titre-volumes"><?= e(t('tableau.volumes_titre')) ?> — <?= e($entite['nom']) ?></h2>
+        <h2 id="titre-volumes"><?= e(t('tableau.volumes_titre')) ?> - <?= e($entite['nom']) ?></h2>
         <p class="aide"><?= e(t('tableau.volumes_aide', [
             '%lignes%' => mb_strtolower($libelleLignes, 'UTF-8'),
             '%debut%' => dateFr($reglages['debut']),
@@ -139,6 +143,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
             </table>
         </div>
 
+        <?php // explication de l'écart ?>
         <h3><?= e(t('tableau.pourquoi')) ?></h3>
         <?php if ($ecartActivites === 0 && $ecartEffectif === 0): ?>
             <p><?= e(t('tableau.ecart_nul', ['%lignes%' => $lignesAuPluriel])) ?></p>
@@ -211,6 +216,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
         </section>
     </div>
 
+    <?php // personnalisation des colonnes et des membres pris en compte ?>
     <section class="carte" aria-labelledby="titre-personnaliser">
         <h2 id="titre-personnaliser"><?= e(t('tableau.personnaliser')) ?></h2>
         <div class="grille-deux">
@@ -264,6 +270,7 @@ $enTete = function (string $cle, string $libelle) use ($reglages): string {
     </section>
 </form>
 
+<?php // rappel de la règle de calcul ?>
 <details class="carte">
     <summary><?= e(t('tableau.regle')) ?></summary>
     <ol>

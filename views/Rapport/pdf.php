@@ -1,39 +1,37 @@
 <?php
 // views/Rapport/pdf.php
-// Gabarit HTML converti en PDF par Dompdf. Variables : $activites, $contexte.
-// Mise en page de rapport administratif : titre souligné, introduction justifiée, puis les activités
-// présentées comme un sommaire (une rubrique par ligne « — », la date alignée à droite).
-// Une annexe de carrière (gabarit.annexe) a son propre titre, son objet et ses rubriques (ANNEXES_CARRIERE).
+// page HTML que Dompdf transforme en PDF
 $personnel = $contexte['personnel'];
 $gabarit = $contexte['gabarit'];
 $annexe = annexeDuGabarit($gabarit);
+// prénom puis nom d'usage ou nom
 $nomAffiche = trim(
     ($personnel['prenom'] ?? '') . ' ' . (($personnel['nom_usage'] ?? '') ?: ($personnel['nom'] ?? ''))
 );
 $statut = trim((string) ($personnel['statut'] ?? ''));
 $nombreActivites = count($activites);
 
+// une année ou deux années dans le titre
 $anneeDebut = substr($contexte['date_debut'], 0, 4);
 $anneeFin = substr($contexte['date_fin'], 0, 4);
-$annees = $anneeDebut === $anneeFin ? $anneeDebut : $anneeDebut . ' – ' . $anneeFin;
+$annees = $anneeDebut === $anneeFin ? $anneeDebut : $anneeDebut . ' - ' . $anneeFin;
 
-// Une version de gabarit (annexe_definition) vient de la base : son titre, son objet et ses rubriques
-// sont écrits par l'utilisateur et s'affichent tels quels. Seule la mise en page d'origine du code
-// (ANNEXES_CARRIERE) est traduite à l'affichage.
+// un gabarit de la base s'affiche tel quel
+// seule la mise en page du code est traduite
 $deLaBase = isset($gabarit['annexe_definition']);
 
+// texte de l'annexe de la base ou traduit
 $texteAnnexe = fn (string $champ): string => $deLaBase
     ? (string) ($annexe[$champ] ?? '')
     : t('rapport.annexe.' . (string) ($gabarit['annexe'] ?? '') . '.' . $champ);
 
 if ($annexe !== null) {
-    // Annexe : rubriques fixes de l'annexe, affichées même vides.
+    // annexe avec ses rubriques même vides
     $titre = $texteAnnexe('titre');
     $sousTitre = t('rapport.pdf.sous_titre_annexe');
     $rubriques = rubriquesAnnexe($annexe, $activites);
 } else {
-    // Rapport simple : une rubrique par type, par ordre alphabétique ; les activités sans type en dernier.
-    // Dans chaque rubrique, l'ordre chronologique de la requête est conservé.
+    // rapport simple avec une rubrique par type
     $titre = t('rapport.pdf.titre_rapport', ['%annees%' => $annees]);
     $sousTitre = t('rapport.pdf.sous_titre_rapport');
     $rubriques = [];
@@ -41,12 +39,13 @@ if ($annexe !== null) {
         $type = trim((string) ($activite['type_libelle'] ?? '')) ?: RUBRIQUE_AUTRES;
         $rubriques[$type][] = $activite;
     }
+    // rubrique Autres à la fin
     uksort($rubriques, function (string $a, string $b): int {
         return [$a === RUBRIQUE_AUTRES, mb_strtolower($a, 'UTF-8')] <=> [$b === RUBRIQUE_AUTRES, mb_strtolower($b, 'UTF-8')];
     });
 }
 
-// Nature de l'activité, avec ma place quand l'activité collective a été déclarée par un collègue.
+// nature de l'activité avec ma place
 $nature = function (array $activite): string {
     if (!$activite['est_collective']) {
         return t('rapport.pdf.nature_individuelle');
@@ -60,8 +59,7 @@ $nature = function (array $activite): string {
         : t('rapport.pdf.nature_coparticipant_sans_role');
 };
 
-// Libellé d'une rubrique : les rubriques des annexes et la rubrique de repli sont des textes de
-// l'application (traduits) ; les types d'activité viennent de la base et restent tels quels.
+// les rubriques du code sont traduites mais pas les types de la base
 $libelleRubrique = function (string $rubrique) use ($annexe, $deLaBase): string {
     if (($annexe !== null && !$deLaBase) || $rubrique === RUBRIQUE_AUTRES) {
         return t('rapport.rubrique.' . $rubrique);
@@ -69,7 +67,6 @@ $libelleRubrique = function (string $rubrique) use ($annexe, $deLaBase): string 
     return $rubrique;
 };
 
-// « 3 activités » : le libellé mis au pluriel est un texte traduit.
 $pluriel = fn (int $n, string $cleSingulier, string $clePluriel): string
     => t($n > 1 ? $clePluriel : $cleSingulier, ['%nombre%' => $n]);
 ?>
@@ -100,12 +97,13 @@ $pluriel = fn (int $n, string $cleSingulier, string $clePluriel): string
         .element td.vide { color: #777; font-style: italic; }
         .description { margin-top: 0.5mm; padding-left: 3.5mm; font-size: 8.5pt; color: #444; }
 
-        /* Le numéro « Page X / Y » est ajouté à droite du pied par contenuPdf(), une fois le rendu terminé. */
+        /* le numéro de page est ajouté après par contenuPdf */
         .pied { position: fixed; bottom: -13mm; left: 0; right: 0; font-size: 7.5pt; color: #1d4f91; }
     </style>
 </head>
 <body>
-<div class="pied"><strong><?= e(t('app.titre')) ?></strong> — <?= e(t('rapport.pdf.document_genere', ['%date%' => dateFr(date('Y-m-d'))])) ?></div>
+<?php // pied de page répété sur chaque page ?>
+<div class="pied"><strong><?= e(t('app.titre')) ?></strong> - <?= e(t('rapport.pdf.document_genere', ['%date%' => dateFr(date('Y-m-d'))])) ?></div>
 
 <p class="marque"><?= e(t('app.titre')) ?></p>
 <p class="marque-sous-titre"><?= e($sousTitre) ?></p>
@@ -142,6 +140,7 @@ $pluriel = fn (int $n, string $cleSingulier, string $clePluriel): string
     <p><?= e(t('rapport.pdf.contenu')) ?></p>
 </div>
 
+<?php // sommaire avec chaque rubrique et ses activités ?>
 <table class="sommaire">
     <tr class="rubrique">
         <td><?= e(t('rapport.pdf.rubrique_confirmees')) ?></td>
@@ -156,7 +155,7 @@ $pluriel = fn (int $n, string $cleSingulier, string $clePluriel): string
 
     <?php foreach ($rubriques as $rubrique => $activitesDeLaRubrique): ?>
         <tr class="rubrique">
-            <td>— <?= e($libelleRubrique((string) $rubrique)) ?></td>
+            <td>- <?= e($libelleRubrique((string) $rubrique)) ?></td>
             <td class="droite"><?= count($activitesDeLaRubrique) ?></td>
         </tr>
         <?php if (!$activitesDeLaRubrique): ?>

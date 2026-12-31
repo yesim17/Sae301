@@ -1,3 +1,7 @@
+<?php
+// views/activite/bilan.php
+// bilan d'équipe avec les activités collectives
+?>
 <div class="titre-page">
     <h1><?= e(t('activite.bilan.titre')) ?></h1>
 </div>
@@ -16,10 +20,11 @@
                 · <?= e($activite['type_libelle']) ?>
                 · <?= e(t('activite.bilan.declaree_par')) ?> <?= e(nomComplet($activite)) ?>
             </p>
+            <?php // co-participants avec leur rôle et leur statut ?>
             <ul class="liste-participants">
                 <?php foreach ($participants[$activite['id']] ?? [] as $participant): ?>
                     <li>
-                        <span><?= e(libellePersonnel($participant)) ?> — <?= e($participant['role']) ?></span>
+                        <span><?= e(libellePersonnel($participant)) ?> - <?= e($participant['role']) ?></span>
                         <span class="badge badge-<?= e($participant['statut']) ?>"><?= e(isset(STATUTS_PARTICIPATION[$participant['statut']]) ? t('activite.participation.' . strtolower($participant['statut'])) : $participant['statut']) ?></span>
                     </li>
                 <?php endforeach; ?>

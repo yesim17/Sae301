@@ -1,30 +1,19 @@
 <?php
 // model/export.php
-// US-20 : formats d'export du rapport d'activités autres que le PDF et le CSV.
-//
-// - traitement de texte (.docx) : le rapport avec un graphique « activités par rubrique » intégré ;
-// - tableur (.xlsx) : une ligne par activité ;
-// - LaTeX (.tex) : le rapport, avec tous les caractères spéciaux échappés.
-//
-// Un fichier .docx ou .xlsx est une archive ZIP de petits fichiers XML. On les écrit nous-mêmes
-// (creerZip) : aucune librairie à installer, composer.json ne change pas.
-//
-// Les fonctions reçoivent les mêmes arguments que contenuCsv() et contenuPdf() de model/rapport.php :
-// $activites (déjà filtrées : brouillons exclus) et $contexte (personnel, période, gabarit).
+// exports du rapport en docx xlsx et LaTeX
+// un docx ou un xlsx c'est un zip de fichiers XML qu'on écrit nous-mêmes
+// donc pas de librairie à installer
 
-// ---------- Contenu commun ----------
+// contenu commun
 
-/**
- * Nettoie un texte avant de l'écrire dans un fichier : sauts de ligne unifiés (\n), caractères UTF-8
- * invalides retirés, caractères de contrôle supprimés (ils sont interdits en XML et cassent LaTeX).
- */
+// nettoie un texte avant de l'écrire dans un fichier
 function nettoyerTexteExport(string $texte): string
 {
     $texte = str_replace(["\r\n", "\r"], "\n", mb_scrub($texte, 'UTF-8'));
     return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $texte);
 }
 
-/** Nature de l'activité, avec la place du personnel quand l'activité collective a été déclarée par un collègue. */
+// nature de l'activité avec la place de la personne
 function natureActiviteExport(array $activite): string
 {
     if (!$activite['est_collective']) {
@@ -37,18 +26,13 @@ function natureActiviteExport(array $activite): string
     return 'collective, co-participant' . ($role !== '' ? ' : ' . $role : '');
 }
 
-/** « 3 activités », « 1 activité » : sert aux titres de rubriques. */
+// texte du genre 3 activités
 function compterActivitesExport(int $nombre): string
 {
     return $nombre . ' activité' . ($nombre > 1 ? 's' : '');
 }
 
-/**
- * Structure du rapport en texte brut, la même que celle du PDF (views/Rapport/pdf.php) :
- * titre, sous-titre, paragraphes d'introduction et rubriques. Les formats Word et LaTeX s'appuient dessus.
- *
- * Renvoie ['titre', 'sous_titre', 'introduction' => [string], 'rubriques' => [libellé => [activités]], 'nombre'].
- */
+// structure du rapport en texte comme le PDF
 function structureRapport(array $activites, array $contexte): array
 {
     $personnel = $contexte['personnel'];
@@ -61,12 +45,13 @@ function structureRapport(array $activites, array $contexte): array
     $periode = 'pour la période du ' . dateFr($contexte['date_debut']) . ' au ' . dateFr($contexte['date_fin']);
     $statutRequis = " «\u{00A0}" . ($gabarit['statut_requis'] ?? '') . "\u{00A0}»";
 
+    // année ou année début et année fin
     $anneeDebut = substr($contexte['date_debut'], 0, 4);
     $anneeFin = substr($contexte['date_fin'], 0, 4);
-    $annees = $anneeDebut === $anneeFin ? $anneeDebut : $anneeDebut . ' – ' . $anneeFin;
+    $annees = $anneeDebut === $anneeFin ? $anneeDebut : $anneeDebut . ' - ' . $anneeFin;
 
     if ($annexe !== null) {
-        // Annexe de carrière : rubriques fixes, affichées même vides.
+        // annexe avec ses rubriques fixes même vides
         $titre = $annexe['titre'];
         $sousTitre = 'Annexe des dossiers de carrière';
         $rubriques = rubriquesAnnexe($annexe, $activites);
@@ -75,7 +60,7 @@ function structureRapport(array $activites, array $contexte): array
             'Elle concerne ' . $personne . ' ' . $periode . ', au titre du statut' . $statutRequis . '.',
         ];
     } else {
-        // Rapport simple : une rubrique par type, par ordre alphabétique, les activités sans type en dernier.
+        // rapport simple avec une rubrique par type
         $titre = "Rapport d'activités " . $annees;
         $sousTitre = 'Rapport individuel des personnels';
         $rubriques = [];
@@ -107,12 +92,9 @@ function structureRapport(array $activites, array $contexte): array
     ];
 }
 
-// ---------- LaTeX ----------
+// LaTeX
 
-/**
- * Échappe les dix caractères que LaTeX interprète : \ { } $ & # ^ _ % ~
- * Un seul passage (strtr) : un caractère déjà remplacé n'est jamais retraité.
- */
+// échappe les caractères spéciaux de LaTeX en un seul passage
 function echapperLatex(string $texte): string
 {
     return strtr(nettoyerTexteExport($texte), [
@@ -129,17 +111,14 @@ function echapperLatex(string $texte): string
     ]);
 }
 
-/**
- * Texte sur plusieurs lignes pour LaTeX : chaque ligne est échappée, les lignes vides sont ignorées
- * et un retour à la ligne (\newline) sépare les lignes.
- */
+// texte sur plusieurs lignes pour LaTeX
 function echapperLatexLignes(string $texte): string
 {
     $lignes = array_filter(array_map('trim', explode("\n", nettoyerTexteExport($texte))), fn (string $l): bool => $l !== '');
     return implode(" \\newline\n", array_map('echapperLatex', $lignes));
 }
 
-/** Document LaTeX du rapport ou de l'annexe : à compiler avec pdflatex ou xelatex. */
+// document LaTeX à compiler avec pdflatex
 function contenuLatex(array $activites, array $contexte): string
 {
     $structure = structureRapport($activites, $contexte);
@@ -157,7 +136,7 @@ function contenuLatex(array $activites, array $contexte): string
         . "\\setlength{\\parskip}{0.7em}\n\n"
         . '\\title{' . echapperLatex($structure['titre']) . "}\n"
         . '\\author{' . echapperLatex($nom . ($statut !== '' ? ', ' . $statut : '')) . "}\n"
-        . '\\date{' . echapperLatex(dateFr($contexte['date_debut']) . ' – ' . dateFr($contexte['date_fin'])) . "}\n\n"
+        . '\\date{' . echapperLatex(dateFr($contexte['date_debut']) . ' - ' . dateFr($contexte['date_fin'])) . "}\n\n"
         . "\\begin{document}\n"
         . "\\maketitle\n\n";
 
@@ -176,7 +155,7 @@ function contenuLatex(array $activites, array $contexte): string
             $tex .= "Aucune activité dans cette rubrique.\n\n";
             continue;
         }
-        // Une liste vide est une erreur LaTeX : \begin{itemize} n'est écrit que s'il y a au moins un \item.
+        // une liste vide fait planter LaTeX
         $tex .= "\\begin{itemize}\n";
         foreach ($activitesDeLaRubrique as $activite) {
             $tex .= '\\item \\textbf{' . echapperLatex((string) $activite['titre']) . '} ('
@@ -192,12 +171,9 @@ function contenuLatex(array $activites, array $contexte): string
     return $tex . "\\end{document}\n";
 }
 
-// ---------- Archive ZIP (base des fichiers .docx et .xlsx) ----------
+// archive zip pour les docx et xlsx
 
-/**
- * Archive ZIP d'un ensemble de fichiers : ['chemin/dans/larchive' => contenu]. Les fichiers sont
- * compressés (deflate) quand c'est utile. Les noms sont en UTF-8 (drapeau 0x0800).
- */
+// crée un zip à partir d'une liste de fichiers
 function creerZip(array $fichiers): string
 {
     $corps = '';
@@ -231,19 +207,20 @@ function creerZip(array $fichiers): string
     return $corps . $annuaire . pack('VvvvvVVv', 0x06054b50, 0, 0, $nombre, $nombre, strlen($annuaire), strlen($corps), 0);
 }
 
-/** Texte sûr à placer dans un fichier XML (caractères de contrôle retirés, &, <, > et guillemets échappés). */
+// texte sûr pour un fichier XML
 function xmlTexte(string $texte): string
 {
     return htmlspecialchars(nettoyerTexteExport($texte), ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+// bouts de XML qui reviennent dans tous les fichiers
 const XML_ENTETE = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
 const XML_RELATIONS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const XML_PAQUET_RELATIONS = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
-// ---------- Traitement de texte (.docx) ----------
+// Word
 
-/** Texte d'un paragraphe Word : un « run » par ligne, séparés par des retours à la ligne. */
+// texte d'un paragraphe Word avec une ligne par run
 function wordTexte(string $texte, string $proprietes = ''): string
 {
     $runs = '';
@@ -255,17 +232,13 @@ function wordTexte(string $texte, string $proprietes = ''): string
     return $runs;
 }
 
+// paragraphe Word
 function wordParagraphe(string $contenu, string $style = ''): string
 {
     return '<w:p>' . ($style !== '' ? '<w:pPr><w:pStyle w:val="' . $style . '"/></w:pPr>' : '') . $contenu . '</w:p>';
 }
 
-/**
- * Graphique Word (barres horizontales) : nombre d'activités par rubrique. Le graphique est une vraie
- * partie du document (word/charts/chart1.xml), avec ses valeurs en mémoire, sans classeur Excel joint.
- *
- * @param array<string, int> $comptes libellé de rubrique => nombre d'activités
- */
+// graphique Word du nombre d'activités par rubrique
 function graphiqueRubriquesXml(array $comptes): string
 {
     $libelles = array_keys($comptes);
@@ -312,7 +285,7 @@ function graphiqueRubriquesXml(array $comptes): string
         . '</c:chart></c:chartSpace>';
 }
 
-/** Mise en forme du document Word : titres, introduction, lignes d'activité. */
+// styles du document Word
 function stylesWordXml(): string
 {
     $style = function (string $id, string $nom, string $contenu, string $base = 'Normal', bool $perso = false): string {
@@ -341,14 +314,12 @@ function stylesWordXml(): string
         . '</w:styles>';
 }
 
-/**
- * Document Word (.docx) du rapport ou de l'annexe : même contenu que le PDF, avec un graphique
- * « activités par rubrique » intégré dès qu'il y a au moins une rubrique à représenter.
- */
+// document Word avec le même contenu que le PDF
 function contenuDocx(array $activites, array $contexte): string
 {
     $structure = structureRapport($activites, $contexte);
 
+    // titres et introduction
     $corps = wordParagraphe(wordTexte('Suivi des activités', '<w:b/>'), 'Subtitle')
         . wordParagraphe(wordTexte($structure['sous_titre']), 'Subtitle')
         . wordParagraphe(wordTexte($structure['titre']), 'Title');
@@ -356,6 +327,7 @@ function contenuDocx(array $activites, array $contexte): string
         $corps .= wordParagraphe(wordTexte($paragraphe), 'Introduction');
     }
 
+    // nombre d'activités par rubrique pour le graphique
     $comptes = [];
     foreach ($structure['rubriques'] as $rubrique => $activitesDeLaRubrique) {
         $comptes[(string) $rubrique] = count($activitesDeLaRubrique);
@@ -368,7 +340,7 @@ function contenuDocx(array $activites, array $contexte): string
 
     $avecGraphique = $comptes !== [];
     if ($avecGraphique) {
-        // Hauteur : 3 cm de base plus 0,8 cm par rubrique, entre 5 et 16 cm (1 cm = 360 000 EMU).
+        // hauteur du graphique selon le nombre de rubriques
         $hauteur = (int) (max(5.0, min(16.0, 3.0 + 0.8 * count($comptes))) * 360000);
         $corps .= '<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
             . '<wp:extent cx="5760000" cy="' . $hauteur . '"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
@@ -379,6 +351,7 @@ function contenuDocx(array $activites, array $contexte): string
             . '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
     }
 
+    // une partie par rubrique
     foreach ($structure['rubriques'] as $rubrique => $activitesDeLaRubrique) {
         $corps .= wordParagraphe(wordTexte($rubrique . ' (' . count($activitesDeLaRubrique) . ')'), 'Heading2');
         if (!$activitesDeLaRubrique) {
@@ -397,6 +370,7 @@ function contenuDocx(array $activites, array $contexte): string
         }
     }
 
+    // le fichier principal en A4
     $document = XML_ENTETE
         . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
         . ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="' . XML_RELATIONS . '">'
@@ -405,6 +379,7 @@ function contenuDocx(array $activites, array $contexte): string
         . '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>'
         . '</w:body></w:document>';
 
+    // fichiers techniques obligatoires d'un docx
     $contentTypes = XML_ENTETE
         . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -432,25 +407,22 @@ function contenuDocx(array $activites, array $contexte): string
     return creerZip($fichiers);
 }
 
-// ---------- Tableur (.xlsx) ----------
+// Excel
 
-/** Lettre de colonne Excel : 0 => A, 1 => B, 6 => G. */
+// lettre de colonne Excel
 function lettreColonneXlsx(int $indice): string
 {
     return chr(ord('A') + $indice);
 }
 
-/** Cellule texte (chaîne en ligne : aucune formule n'est jamais interprétée, même si le texte commence par « = »). */
+// cellule texte donc jamais de formule même avec un =
 function celluleTexteXlsx(string $reference, string $texte, int $style = 0): string
 {
     return '<c r="' . $reference . '" t="inlineStr"' . ($style > 0 ? ' s="' . $style . '"' : '') . '><is><t xml:space="preserve">'
         . xmlTexte($texte) . '</t></is></c>';
 }
 
-/**
- * Numéro de série Excel d'une date « AAAA-MM-JJ » (nombre de jours depuis le 30/12/1899), ou null
- * si le texte n'est pas une date valide.
- */
+// date en numéro de série Excel ou null
 function numeroSerieExcel(string $date): ?int
 {
     $jour = DateTimeImmutable::createFromFormat('!Y-m-d', substr($date, 0, 10), new DateTimeZone('UTC'));
@@ -460,10 +432,7 @@ function numeroSerieExcel(string $date): ?int
     return (int) (new DateTimeImmutable('1899-12-30', new DateTimeZone('UTC')))->diff($jour)->format('%r%a');
 }
 
-/**
- * Classeur Excel (.xlsx) : une feuille « Activités », une ligne d'en-tête puis une ligne par activité,
- * avec les mêmes colonnes que le CSV. La date est une vraie date, triable dans le tableur.
- */
+// classeur Excel avec une ligne par activité
 function contenuXlsx(array $activites): string
 {
     $entetes = ['Date', 'Titre', 'Type', 'Nature', 'Statut', 'Description', 'Participation'];

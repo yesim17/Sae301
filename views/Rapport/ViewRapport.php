@@ -1,9 +1,13 @@
 <?php
+// views/Rapport/ViewRapport.php
+// formulaire du rapport avec la période le gabarit et le format
+
+// message d'erreur d'un champ
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
 
-// Les gabarits de rapport et les annexes de carrière sont présentés en deux groupes.
+// gabarits rangés en deux groupes dans le menu
 $groupes = [
     'rapport' => array_filter($gabarits, fn (array $g): bool => empty($g['annexe'])),
     'annexes' => array_filter($gabarits, fn (array $g): bool => !empty($g['annexe'])),
@@ -15,6 +19,7 @@ $groupes = [
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
+<?php // aucun gabarit pour ce statut donc le bouton est grisé ?>
 <?php if (!$gabarits): ?>
     <div class="message message-erreur" role="alert">
         <p><?= e(t('rapport.aucun_gabarit', ['%statut%' => moi()['statut'] ?? ''])) ?></p>
@@ -39,6 +44,7 @@ $groupes = [
     </div>
 
     <div class="champ">
+        <?php // rétroactif veut dire gabarit d'un ancien statut ?>
         <label for="gabarit"><?= e(t('rapport.champ.gabarit')) ?> <span class="requis">*</span></label>
         <select id="gabarit" name="gabarit">
             <option value=""><?= e(t('rapport.choisir_gabarit')) ?></option>
@@ -47,7 +53,7 @@ $groupes = [
                     <optgroup label="<?= e(t('rapport.groupe.' . $cleGroupe)) ?>">
                         <?php foreach ($gabaritsDuGroupe as $gabarit): ?>
                             <option value="<?= e($gabarit['code']) ?>"<?= $valeurs['gabarit'] === $gabarit['code'] ? ' selected' : '' ?>>
-                                <?= e($gabarit['libelle']) ?> — <?= e($gabarit['statut_requis']) ?><?= $gabarit['retroactif'] ? ' ' . e(t('rapport.retroactif')) : '' ?>
+                                <?= e($gabarit['libelle']) ?> - <?= e($gabarit['statut_requis']) ?><?= $gabarit['retroactif'] ? ' ' . e(t('rapport.retroactif')) : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </optgroup>

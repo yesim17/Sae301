@@ -1,3 +1,7 @@
+<?php
+// views/campagne/index.php
+// création et liste des campagnes avec les réouvertures
+?>
 <form action="index.php?page=campagnes" method="POST">
     <?= champCsrf() ?>
 
@@ -80,6 +84,7 @@
                 <tbody>
                 <?php foreach ($campagnes as $campagne): ?>
                     <?php
+                    // statut affiché et ce qu'on a le droit de faire
                     if (!$campagne['est_actif']) {
                         $statut = t('campagne.statut.cloturee');
                     } elseif ($campagne['date_fin'] < $aujourdhui) {
@@ -95,10 +100,11 @@
                     ?>
                     <tr>
                         <td><?= e($campagne['titre']) ?></td>
-                        <td><?= e($campagne['nature']) ?></td>
+                        <td><?= e(libelleNature($campagne['nature'])) ?></td>
                         <td class="sans-retour"><?= e(dateFr($campagne['date_debut'])) ?> → <?= e(dateFr($campagne['date_fin'])) ?></td>
                         <td><?= e($statut) ?></td>
                         <td>
+                            <?php // données modifiables gelées ou rouvertes ?>
                             <?php if (!$gelee): ?>
                                 <?= e(t('campagne.donnees.modifiables')) ?>
                             <?php elseif (!$actives): ?>
@@ -121,6 +127,7 @@
                             <?php endif; ?>
                         </td>
                         <td>
+                            <?php // bouton pour clôturer ?>
                             <?php if ($cloturable): ?>
                                 <form method="post" action="<?= e(lien('campagne-cloturer')) ?>"
                                       onsubmit="return confirm('<?= e(t('campagne.rouvrir.confirmer')) ?>');">
@@ -129,6 +136,7 @@
                                     <button type="submit" class="bouton bouton-secondaire"><?= e(t('campagne.action.cloturer')) ?></button>
                                 </form>
                             <?php endif; ?>
+                            <?php // formulaire de réouverture avec un motif obligatoire ?>
                             <?php if ($gelee && peutAcceder('campagne-rouvrir')): ?>
                                 <details>
                                     <summary><?= e(t('campagne.rouvrir.titre')) ?></summary>
@@ -162,6 +170,7 @@
     <?php endif; ?>
 </section>
 
+<?php // historique des réouvertures ?>
 <?php if ($historiqueReouvertures): ?>
     <section class="carte">
         <h2><?= e(t('campagne.reouvertures.titre')) ?></h2>

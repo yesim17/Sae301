@@ -1,7 +1,12 @@
 <?php
+// views/personnel/formulaire.php
+// création ou modification d'un profil avec ses historiques
+
+// message d'erreur d'un champ
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
+// adresse du formulaire
 $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : lien('personnel-form');
 ?>
 <div class="titre-page">
@@ -55,7 +60,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <?= $erreurChamp('structure_id') ?>
     </div>
 
-    <?php // Quotité de recherche (US-04) : facultative, la date d'effet n'est demandée que si elle change. ?>
+    <?php // quotité facultative et la date d'effet seulement si elle change ?>
     <fieldset>
         <legend><?= e(t('personnel.formulaire.quotite_legende')) ?></legend>
         <?php if ($quotiteEnCours !== null): ?>
@@ -80,6 +85,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         </div>
     </fieldset>
 
+    <?php // seul l'admin fonctionnel titulaire change les rôles ?>
     <?php if ($gereRoles): ?>
         <fieldset>
             <legend><?= e(t('personnel.formulaire.roles_legende')) ?></legend>
@@ -102,8 +108,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
 </form>
 
 <?php if ($profil !== null): ?>
-    <?php // US-04 : rattachements aux groupes. Plusieurs groupes en même temps sont possibles ;
-          // un rattachement terminé reste dans l'historique plus bas. ?>
+    <?php // rattachements aux groupes ?>
     <?php $enCours = rattachementsEnCours($rattachements); ?>
     <section class="carte" aria-labelledby="titre-rattachements">
         <h2 id="titre-rattachements"><?= e(t('personnel.rattachements.titre')) ?></h2>
@@ -124,7 +129,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
                         <?php foreach ($enCours as $rattachement): ?>
                             <tr>
                                 <td><?= e($rattachement['groupe']) ?></td>
-                                <td><?= e($rattachement['departement'] ?? '—') ?></td>
+                                <td><?= e($rattachement['departement'] ?? '-') ?></td>
                                 <td><?= e(dateFr($rattachement['date_debut'])) ?></td>
                                 <td>
                                     <form method="post" action="<?= e(lien('rattachement-terminer')) ?>">
@@ -168,8 +173,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <?php endif; ?>
     </section>
 
-    <?php // US-04 : responsabilités (fonctions de gestion). Tant qu'un mandat est en cours, le personnel a le rôle
-          // Responsable sur l'entité et tout ce qui est en dessous. Un mandat terminé reste dans l'historique plus bas. ?>
+    <?php // responsabilités qui donnent le rôle Responsable ?>
     <?php $mandatsEnCours = responsabilitesEnCours($responsabilites); ?>
     <section class="carte" aria-labelledby="titre-responsabilites">
         <h2 id="titre-responsabilites"><?= e(t('personnel.responsabilites.titre')) ?></h2>
@@ -247,7 +251,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
         <?php endif; ?>
     </section>
 
-    <?php // Historique du profil : un changement de statut, de nom d'usage, de quotité, de rattachement ou de responsabilité ne fait jamais disparaître l'ancienne valeur. ?>
+    <?php // historique du profil où les anciennes valeurs restent ?>
     <section class="carte">
         <h2><?= e(t('personnel.historique.titre')) ?></h2>
         <?php if (!$profil['est_actif']): ?>
@@ -330,7 +334,7 @@ $cible = $profil !== null ? lien('personnel-form', ['id' => $profil['id']]) : li
                         <?php foreach ($rattachements as $rattachement): ?>
                             <tr>
                                 <td><?= e($rattachement['groupe']) ?></td>
-                                <td><?= e($rattachement['departement'] ?? '—') ?></td>
+                                <td><?= e($rattachement['departement'] ?? '-') ?></td>
                                 <td><?= e(dateFr($rattachement['date_debut'])) ?></td>
                                 <td><?= $rattachement['date_fin'] === null ? '<em>' . e(t('personnel.historique.en_cours')) . '</em>' : e(dateFr($rattachement['date_fin'])) ?></td>
                             </tr>
