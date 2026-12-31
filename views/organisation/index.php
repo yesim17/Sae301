@@ -1,6 +1,6 @@
 <?php
-// US-04 : organisation du laboratoire, affichée en arbre (laboratoire > départements > groupes),
-// avec les responsables en cours de chaque entité. Chaque ligne de l'arbre est affichée par la petite vue entite.php.
+// views/organisation/index.php
+// organigramme du labo avec les responsables
 ?>
 <div class="titre-page">
     <h1><?= e(t('organisation.titre')) ?></h1>
@@ -11,34 +11,39 @@
     <?php if (!$arbre): ?>
         <p class="aide"><?= e(t('organisation.arbre_vide')) ?></p>
     <?php else: ?>
-        <?php // Trois niveaux : le laboratoire, ses départements, puis les groupes de chaque département. ?>
-        <ul class="arbre">
-            <?php foreach ($arbre as $laboratoire): ?>
-                <li><?php $entite = $laboratoire; require __DIR__ . '/entite.php'; ?>
-                    <?php if ($laboratoire['enfants']): ?>
-                        <ul class="arbre">
-                            <?php foreach ($laboratoire['enfants'] as $departement): ?>
-                                <li><?php $entite = $departement; require __DIR__ . '/entite.php'; ?>
-                                    <?php if ($departement['enfants']): ?>
-                                        <ul class="arbre">
-                                            <?php foreach ($departement['enfants'] as $groupe): ?>
-                                                <li><?php $entite = $groupe; require __DIR__ . '/entite.php'; ?></li>
-                                            <?php endforeach; ?>
-                                        </ul>
-                                    <?php endif; ?>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    <?php endif; ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
+        <?php // organigramme avec le labo en haut puis les départements puis les groupes ?>
+        <div class="organigramme">
+            <ul>
+                <?php foreach ($arbre as $laboratoire): ?>
+                    <li>
+                        <?php $entite = $laboratoire; require __DIR__ . '/entite.php'; ?>
+                        <?php if ($laboratoire['enfants']): ?>
+                            <ul>
+                                <?php foreach ($laboratoire['enfants'] as $departement): ?>
+                                    <li>
+                                        <?php $entite = $departement; require __DIR__ . '/entite.php'; ?>
+                                        <?php if ($departement['enfants']): ?>
+                                            <ul>
+                                                <?php foreach ($departement['enfants'] as $groupe): ?>
+                                                    <li><?php $entite = $groupe; require __DIR__ . '/entite.php'; ?></li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        <?php endif; ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
     <?php endif; ?>
     <p class="aide"><?= e(t('organisation.aide_profils')) ?></p>
 </section>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
+<?php // ajout d'une entité ?>
 <form class="carte" method="post" action="<?= e(lien('organisation')) ?>" novalidate>
     <?= champCsrf() ?>
     <h2><?= e(t('organisation.ajouter_titre')) ?></h2>

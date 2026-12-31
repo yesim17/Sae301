@@ -1,12 +1,15 @@
 <?php
-// US-04 : une ligne de l'arbre de l'organisation (incluse par views/organisation/index.php).
-// Attend $entite (une entité) et $responsables (les responsables en cours, rangés par identifiant d'entité).
+// views/organisation/entite.php
+// une case de l'organigramme
 ?>
-<strong><?= e(t('organisation.type.' . $entite['type_entite'])) ?></strong> : <?= e($entite['nom']) ?>
-<?php if (!$entite['est_actif']): ?> <em>(<?= e(t('organisation.inactif')) ?>)</em><?php endif; ?>
-<?php foreach ($responsables[(int) $entite['id']] ?? [] as $responsable): ?>
-    <span class="pastille-responsable"><?= e(t('organisation.responsable_format', [
-        '%fonction%' => t('organisation.fonction.' . $responsable['fonction']),
-        '%nom%' => nomComplet($responsable),
-    ])) ?></span>
-<?php endforeach; ?>
+<div class="organigramme-case organigramme-<?= e(strtolower($entite['type_entite'])) ?><?= $entite['est_actif'] ? '' : ' organigramme-inactif' ?>">
+    <span class="organigramme-type"><?= e(t('organisation.type.' . $entite['type_entite'])) ?></span>
+    <strong class="organigramme-nom"><?= e($entite['nom']) ?></strong>
+    <?php if (!$entite['est_actif']): ?><em>(<?= e(t('organisation.inactif')) ?>)</em><?php endif; ?>
+    <?php foreach ($responsables[(int) $entite['id']] ?? [] as $responsable): ?>
+        <span class="pastille-responsable"><?= e(t('organisation.responsable_format', [
+            '%fonction%' => t('organisation.fonction.' . $responsable['fonction']),
+            '%nom%' => nomComplet($responsable),
+        ])) ?></span>
+    <?php endforeach; ?>
+</div>

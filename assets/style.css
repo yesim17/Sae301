@@ -1,4 +1,6 @@
 /* assets/style.css */
+
+/* couleurs du site */
 :root {
     --fond: #f4f5f7;
     --carte: #ffffff;
@@ -15,6 +17,7 @@
     --attente-fond: #fdf3d8;
 }
 
+/* base de la page */
 * { box-sizing: border-box; }
 
 body {
@@ -33,8 +36,10 @@ h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
 p { margin: 0 0 .5rem; }
 [hidden] { display: none !important; }
 
+/* contour visible quand on navigue au clavier */
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+/* caché à l'écran mais lu par les lecteurs d'écran */
 .visuellement-cache {
     position: absolute;
     width: 1px;
@@ -44,7 +49,7 @@ p { margin: 0 0 .5rem; }
     white-space: nowrap;
 }
 
-/* En-tête */
+/* en-tête */
 .entete {
     display: flex;
     flex-wrap: wrap;
@@ -76,7 +81,7 @@ p { margin: 0 0 .5rem; }
     text-align: center;
 }
 .session { display: flex; align-items: center; gap: .75rem; font-size: .9rem; }
-/* Bouton de changement de langue (FR / EN) */
+/* bouton de langue */
 .langue { display: flex; align-items: center; gap: .75rem; margin-left: auto; font-size: .9rem; }
 .bouton-lien {
     padding: 0;
@@ -88,7 +93,7 @@ p { margin: 0 0 .5rem; }
     cursor: pointer;
 }
 
-/* Mise en page */
+/* mise en page */
 .contenu { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 .titre-page {
     display: flex;
@@ -113,7 +118,7 @@ p { margin: 0 0 .5rem; }
 .code-erreur { color: var(--texte-doux); font-size: .9rem; }
 .vide { text-align: center; padding: 2rem 1rem; }
 
-/* Boutons */
+/* boutons */
 .bouton {
     display: inline-block;
     padding: .5rem .9rem;
@@ -129,7 +134,7 @@ p { margin: 0 0 .5rem; }
 .bouton-secondaire { background: var(--carte); color: var(--accent); }
 .bouton-secondaire:hover { background: var(--fond); }
 
-/* Formulaires */
+/* formulaires */
 label, legend { display: block; margin-bottom: .25rem; font-weight: 600; }
 input[type="text"], input[type="password"], input[type="search"], input[type="number"], input[type="date"],
 input[type="datetime-local"], select, textarea {
@@ -143,7 +148,7 @@ input[type="datetime-local"], select, textarea {
     font: inherit;
 }
 .champ { margin-bottom: .9rem; min-width: 0; }
-.requis { color: var(--danger); }
+.requis { color: inherit; }
 .erreur-champ { margin: .25rem 0 0; color: var(--danger); font-size: .9rem; }
 fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
 .case, .choix-nature label { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1.25rem; font-weight: 400; }
@@ -151,7 +156,7 @@ fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
 .grille-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
 .champs-type { padding: .75rem .75rem 0; margin-bottom: .9rem; background: var(--fond); border-radius: 6px; }
 
-/* Onglets */
+/* onglets */
 .onglets { display: flex; gap: .25rem; margin-bottom: 1rem; border-bottom: 1px solid var(--bordure); }
 .onglets button {
     padding: .5rem .9rem;
@@ -165,7 +170,7 @@ fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
 .onglets button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
 .onglets button:disabled { color: var(--texte-doux); opacity: .6; cursor: not-allowed; }
 
-/* Co-participants */
+/* co-participants */
 .ligne-participant {
     display: grid;
     grid-template-columns: 1fr 1fr auto;
@@ -185,12 +190,12 @@ fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
     border-top: 1px solid var(--bordure);
 }
 
-/* Filtres */
+/* filtres */
 .filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 .75rem; align-items: end; }
 .champ-large { grid-column: 1 / -1; }
 .actions-filtres { display: flex; gap: .5rem; grid-column: 1 / -1; }
 
-/* Tableaux */
+/* tableaux */
 .barre-liste { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .barre-liste p { margin: 0; color: var(--texte-doux); }
 .tableau-defilant { position: relative; overflow-x: auto; }
@@ -205,7 +210,7 @@ tbody th { font-weight: 400; }
 .ligne-inactive td { color: var(--texte-doux); }
 .actions-ligne { display: flex; flex-wrap: wrap; gap: .4rem; }
 
-/* Badges */
+/* badges */
 .badge {
     display: inline-block;
     padding: .05rem .5rem;
@@ -218,7 +223,7 @@ tbody th { font-weight: 400; }
 .badge-CONFIRME, .badge-soumise { background: var(--succes-fond); color: var(--succes); }
 .badge-REFUSE { background: var(--danger-fond); color: var(--danger); }
 
-/* Messages */
+/* messages */
 .message { margin-bottom: 1rem; padding: .75rem 1rem; border-radius: 6px; }
 .message p { margin: 0 0 .25rem; }
 .message ul { margin: 0; padding-left: 1.25rem; }
@@ -228,19 +233,19 @@ tbody th { font-weight: 400; }
 .choix-doublon { border: 0; margin: .5rem 0; padding: 0; }
 .choix-doublon label { display: block; margin: .35rem 0; }
 
-/* Fiche de détail */
+/* fiche de détail */
 .fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem 1rem; margin: 0 0 1rem; }
 .fiche dt { color: var(--texte-doux); font-size: .85rem; }
 .fiche dd { margin: 0; }
 .texte-libre { white-space: pre-line; }
 
-/* Journal des actions et page « Données personnelles » */
+/* journal et page RGPD */
 .details-journal { margin: 0; padding-left: 1rem; font-size: .85rem; overflow-wrap: anywhere; }
 .texte-information ul { padding-left: 1.25rem; }
 .texte-information li { margin-bottom: .35rem; }
 .pied-de-page { max-width: 1100px; margin: 0 auto; padding: 0 1rem 2rem; text-align: center; font-size: .9rem; }
 
-/* Alertes */
+/* alertes */
 .alerte-non-lue { border-left: 4px solid var(--accent); }
 .alerte-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
 .actions-alerte { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: .5rem; }
@@ -251,12 +256,32 @@ tbody th { font-weight: 400; }
     .session { width: 100%; justify-content: space-between; }
 }
 
-/* US-04 : arbre de l'organisation du laboratoire (laboratoire > départements > groupes). */
-.arbre { list-style: none; margin: .25rem 0; padding-left: 1.25rem; border-left: 2px solid #d0d7de; }
-.arbre > li { margin: .35rem 0; }
-/* US-04 : responsable en cours affiché à côté du nom de l'entité. */
+/* organigramme du labo */
+.organigramme { --trait: #8a96a3; overflow-x: auto; padding: .5rem 0 1rem; }
+.organigramme ul { position: relative; display: flex; justify-content: center; margin: 0; padding: 1.5rem 0 0; list-style: none; }
+.organigramme > ul { min-width: max-content; padding-top: 0; }
+.organigramme li { position: relative; display: flex; flex-direction: column; align-items: center; flex-shrink: 0; padding: 1.5rem .5rem 0; }
+/* traits entre une case et ses cases du dessous */
+.organigramme li::before, .organigramme li::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: 1.5rem; border-top: 2px solid var(--trait); }
+.organigramme li::after { right: auto; left: 50%; border-left: 2px solid var(--trait); }
+.organigramme li:only-child { padding-top: 0; }
+.organigramme li:only-child::before, .organigramme li:only-child::after { display: none; }
+.organigramme li:first-child::before, .organigramme li:last-child::after { border: 0; }
+.organigramme li:last-child::before { border-right: 2px solid var(--trait); }
+.organigramme ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 1.5rem; border-left: 2px solid var(--trait); }
+/* petite flèche au-dessus des cases du dessous */
+.organigramme ul ul .organigramme-case::before { content: ""; position: absolute; top: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--trait); border-bottom: 0; }
+/* une case avec une couleur par niveau */
+.organigramme-case { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; min-width: 10rem; max-width: 16rem; padding: .6rem .9rem; border: 2px solid var(--bordure); border-radius: 6px; background: var(--carte); text-align: center; }
+.organigramme-laboratoire { border-color: var(--accent); background: #e8f1f8; }
+.organigramme-departement { border-color: var(--succes); background: var(--succes-fond); }
+.organigramme-groupe { border-color: var(--attente); background: var(--attente-fond); }
+.organigramme-inactif { border-style: dashed; opacity: .7; }
+.organigramme-type { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texte-doux); }
+.organigramme .pastille-responsable { margin: .2rem 0 0; background: var(--carte); }
+/* responsable sous le nom */
 .pastille-responsable { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border-radius: 1em; background: var(--succes-fond); color: var(--succes); font-size: .875rem; }
-/* US-12 : imports (rapport d'anomalies, statut d'un import, barre de progression de l'envoi). */
+/* imports */
 .resume-import { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; margin: 0 0 1rem; padding: 0; }
 .resume-erreurs { color: var(--danger); }
 .resume-avertissements { color: var(--attente); }
@@ -266,7 +291,7 @@ tr.ligne-avertie td { background: var(--attente-fond); }
 .badge-import-VALIDE { background: var(--succes-fond); color: var(--succes); }
 .badge-import-ANNULE { background: var(--fond); color: var(--texte-doux); }
 .progression-import { display: block; width: 100%; max-width: 26rem; margin: .5rem 0; }
-/* US-15 : tableau de bord du responsable. */
+/* tableau de bord */
 .indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; list-style: none; margin: 0 0 1rem; padding: 0; }
 .indicateur { padding: 1rem; border: 1px solid var(--bordure); border-radius: 8px; background: var(--carte); color: var(--texte-doux); }
 .indicateur .chiffre { display: block; color: var(--texte); font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
