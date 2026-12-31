@@ -1,15 +1,19 @@
 <?php
+// views/activite/formulaire.php
+// formulaire de déclaration individuelle ou collective
+
+// message d'erreur d'un champ
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
 
-// Après une erreur portant seulement sur les co-participants, on rouvre directement leur onglet.
+// si l'erreur est seulement sur les co-participants on ouvre leur onglet
 $erreursAutres = array_filter(array_keys($erreurs), function ($cle) {
     return strpos($cle, 'participant') !== 0;
 });
 $ouvrirCoParticipants = $valeurs['mode'] === 'collective' && $erreurs && !$erreursAutres;
 
-// Catégories du catalogue : mêmes valeurs qu'en base, seul l'affichage est traduit.
+// noms des catégories traduits seulement à l'affichage
 $categoriesTraduites = [
     'Activités individuelles' => 'activites_individuelles',
     'Publications' => 'publications',
@@ -36,9 +40,8 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
     <?= champCsrf() ?>
 
     <?php if ($doublons): ?>
-        <?php // US-08 : alerte de doublon probable (règle de détection : voir model/doublon.php).
-              // La personne choisit avec un bouton radio, puis valide : il n'y a qu'un seul bouton d'envoi par choix,
-              // pour qu'un appui sur Entrée ne fusionne jamais par erreur. ?>
+        <?php // alerte de doublon
+              // un seul bouton valider pour que Entrée ne fusionne pas par erreur ?>
         <div class="message message-attention" role="alert" id="alerte-doublon">
             <p><strong><?= e(t('activite.doublon.titre')) ?></strong></p>
             <p><?= e(t('activite.doublon.explication', ['%jours%' => ECART_JOURS_DOUBLON])) ?></p>
@@ -73,6 +76,7 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
         </div>
     <?php endif; ?>
 
+    <?php // choix individuelle ou collective puis les onglets ?>
     <fieldset class="choix-nature">
         <legend><?= e(t('activite.formulaire.nature_legend')) ?></legend>
         <label><input type="radio" name="mode" value="individuelle"<?= $valeurs['mode'] === 'individuelle' ? ' checked' : '' ?>> <?= e(t('activite.nature.individuelle')) ?></label>
@@ -85,12 +89,13 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
                 <?= $valeurs['mode'] === 'collective' ? '' : 'disabled' ?>><?= e(t('activite.formulaire.onglet_co')) ?></button>
     </div>
 
+    <?php // onglet des infos de l'activité ?>
     <div id="panneau-infos" role="tabpanel" aria-labelledby="onglet-infos">
         <div class="champ">
             <label for="type_activite_id"><?= e(t('activite.formulaire.type_activite')) ?> <span class="requis">*</span></label>
             <select id="type_activite_id" name="type_activite_id">
                 <option value=""><?= e(t('activite.formulaire.choisir_catalogue')) ?></option>
-                <?php // Menu regroupé par catégorie. data-collectif : seuls ces types restent proposés en mode « collective » (assets/app.js). ?>
+                <?php // data-collectif sert à app.js pour filtrer les types en mode collective ?>
                 <?php foreach (typesParCategorie($types) as $categorie => $typesDeLaCategorie): ?>
                     <optgroup label="<?= e($libelleCategorie($categorie)) ?>">
                         <?php foreach ($typesDeLaCategorie as $type): ?>
@@ -126,8 +131,8 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
         </div>
 
         <?php
-        // Champs propres à chaque type : un seul bloc est visible à la fois. Les champs des autres blocs
-        // sont désactivés, donc non envoyés : deux types peuvent ainsi avoir un champ du même nom (auteurs, doi_url).
+        // on affiche seulement les champs du type choisi
+        // les autres sont désactivés donc pas envoyés
         $typesInput = ['texte' => 'text', 'nombre' => 'number', 'date' => 'date'];
         ?>
         <?php foreach ($types as $type): ?>
@@ -139,7 +144,7 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
                         <?php $id = 'specifique-' . (int) $type['id'] . '-' . $nom; ?>
                         <div class="champ">
                             <label for="<?= e($id) ?>">
-                                <?= e(t('activite.champ.' . $type['code'] . '.' . $nom)) ?>
+                                <?= e(libelleChampType($type['code'], $nom, $champ)) ?>
                                 <?php if ($champ['obligatoire']): ?><span class="requis">*</span><?php endif; ?>
                             </label>
                             <input id="<?= e($id) ?>" name="specifiques[<?= e($nom) ?>]"
@@ -159,6 +164,7 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
         </div>
     </div>
 
+    <?php // onglet des co-participants ?>
     <div id="panneau-co" role="tabpanel" aria-labelledby="onglet-co" hidden>
         <p class="aide"><?= e(t('activite.formulaire.aide_participants')) ?></p>
         <?= $erreurChamp('participants') ?>
@@ -172,6 +178,7 @@ $libelleCategorie = function (string $categorie) use ($categoriesTraduites): str
         <button type="button" id="ajouter-participant" class="bouton bouton-secondaire"
                 data-prochain="<?= count($valeurs['participants']) ?>"><?= e(t('activite.formulaire.ajouter_participant')) ?></button>
 
+        <?php // ligne vide que app.js copie ?>
         <template id="modele-participant">
             <?php
             $index = '__i__';

@@ -1,30 +1,30 @@
 <?php
+// views/gabarit/index.php
+// liste des gabarits et ajout d'un gabarit
+
+// message d'erreur d'un champ
 $erreurChamp = function (string $nom) use ($erreurs): string {
     return isset($erreurs[$nom]) ? '<p class="erreur-champ">' . e($erreurs[$nom]) . '</p>' : '';
 };
 ?>
 <div class="titre-page">
-    <h1>Gabarits documentaires</h1>
+    <h1><?= e(t('gabarit.index.titre')) ?></h1>
 </div>
 
 <?php require __DIR__ . '/../layout/erreurs.php'; ?>
 
-<p class="aide">
-    Un gabarit donne la mise en page d'un document (titre, objet, rubriques). Chaque nouveau fichier chargé crée une version
-    en brouillon, vérifiée avant son activation. Quand une nouvelle version est activée, l'ancienne est archivée : un bilan
-    sur une période passée utilise la version qui était active à la fin de cette période.
-</p>
+<p class="aide"><?= e(t('gabarit.index.aide')) ?></p>
 
 <section class="carte" aria-labelledby="titre-liste">
-    <h2 id="titre-liste">Gabarits</h2>
+    <h2 id="titre-liste"><?= e(t('gabarit.index.liste_titre')) ?></h2>
     <div class="tableau-defilant">
         <table>
             <thead>
                 <tr>
-                    <th scope="col">Gabarit</th>
+                    <th scope="col"><?= e(t('gabarit.index.gabarit')) ?></th>
                     <th scope="col">Code</th>
-                    <th scope="col">Statut concerné</th>
-                    <th scope="col">Version active</th>
+                    <th scope="col"><?= e(t('gabarit.index.statut')) ?></th>
+                    <th scope="col"><?= e(t('gabarit.index.version_active')) ?></th>
                     <th scope="col">Versions</th>
                     <th scope="col">Actions</th>
                 </tr>
@@ -36,18 +36,19 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
                     <td><code><?= e($gabarit['code']) ?></code></td>
                     <td><?= e($gabarit['statut_requis']) ?></td>
                     <td>
+                        <?php // numéro de la version active sinon la mise en page d'origine ?>
                         <?php if ($gabarit['version_active'] !== null): ?>
                             v<?= (int) $gabarit['version_active'] ?>
                         <?php elseif (!empty($gabarit['annexe'])): ?>
-                            Mise en page d'origine
+                            <?= e(t('gabarit.index.origine')) ?>
                         <?php else: ?>
-                            Rapport simple
+                            <?= e(t('gabarit.index.rapport_simple')) ?>
                         <?php endif; ?>
                     </td>
-                    <td><?= (int) $gabarit['nb_versions'] ?><?= (int) $gabarit['nb_brouillons'] > 0 ? ' (' . (int) $gabarit['nb_brouillons'] . ' en brouillon)' : '' ?></td>
+                    <td><?= (int) $gabarit['nb_versions'] ?><?= (int) $gabarit['nb_brouillons'] > 0 ? ' ' . e(t('gabarit.index.en_brouillon', ['%n%' => (int) $gabarit['nb_brouillons']])) : '' ?></td>
                     <td>
                         <a class="bouton bouton-secondaire" href="<?= e(lien('gabarit', ['id' => $gabarit['id']])) ?>">Versions</a>
-                        <a class="bouton bouton-secondaire" href="<?= e(lien('gabarit-correspondance', ['id' => $gabarit['id']])) ?>">Correspondance</a>
+                        <a class="bouton bouton-secondaire" href="<?= e(lien('gabarit-correspondance', ['id' => $gabarit['id']])) ?>"><?= e(t('gabarit.index.correspondance')) ?></a>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -56,8 +57,9 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
     </div>
 </section>
 
+<?php // ajout d'un gabarit avec les statuts déjà utilisés proposés ?>
 <section class="carte" aria-labelledby="titre-creation">
-    <h2 id="titre-creation">Ajouter un gabarit</h2>
+    <h2 id="titre-creation"><?= e(t('gabarit.index.creation_titre')) ?></h2>
     <form method="post" action="<?= e(lien('gabarits')) ?>" novalidate>
         <?= champCsrf() ?>
         <div class="grille-champs">
@@ -67,12 +69,12 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
                 <?= $erreurChamp('code') ?>
             </div>
             <div class="champ">
-                <label for="libelle">Nom <span class="requis">*</span></label>
+                <label for="libelle"><?= e(t('gabarit.index.nom')) ?> <span class="requis">*</span></label>
                 <input type="text" id="libelle" name="libelle" maxlength="255" value="<?= e($valeurs['libelle']) ?>">
                 <?= $erreurChamp('libelle') ?>
             </div>
             <div class="champ">
-                <label for="statut_requis">Statut concerné <span class="requis">*</span></label>
+                <label for="statut_requis"><?= e(t('gabarit.index.statut')) ?> <span class="requis">*</span></label>
                 <input type="text" id="statut_requis" name="statut_requis" maxlength="100" list="statuts" value="<?= e($valeurs['statut_requis']) ?>">
                 <datalist id="statuts">
                     <?php foreach ($statuts as $statut): ?>
@@ -88,7 +90,7 @@ $erreurChamp = function (string $nom) use ($erreurs): string {
             <?= $erreurChamp('description') ?>
         </div>
         <div class="actions-formulaire">
-            <button type="submit" class="bouton">Créer le gabarit</button>
+            <button type="submit" class="bouton"><?= e(t('gabarit.index.creer')) ?></button>
         </div>
     </form>
 </section>

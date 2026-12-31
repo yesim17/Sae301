@@ -1,31 +1,28 @@
 <?php
 // model/gabarit.php
-// US-23 : gabarits documentaires versionnés.
-//
-// - un fichier de gabarit (JSON) se charge depuis l'application : il reste en BROUILLON tant qu'il n'est pas activé ;
-// - avant l'activation, le gabarit est vérifié (JSON valide, titre, objet, rubriques, types d'activité qui existent) :
-//   un gabarit invalide ou corrompu n'est jamais activé et l'erreur est expliquée ;
-// - activer une version archive l'ancienne : elle reste consultable et sert aux bilans rétroactifs
-//   (une période terminée avant l'activation est générée avec la version qui était active à ce moment-là) ;
-// - la correspondance entre types d'activité et rubriques se modifie depuis l'application : elle crée une nouvelle version.
-// Tant qu'un gabarit n'a aucune version, c'est sa mise en page d'origine (ANNEXES_CARRIERE dans model/rapport.php) qui sert.
+// gabarits de documents avec leurs versions
+// un fichier chargé reste en brouillon tant qu'on ne l'active pas
+// on le vérifie avant l'activation
+// activer une version archive l'ancienne qui sert encore aux bilans passés
+// sans version on prend la mise en page d'origine du code
 
 require_once __DIR__ . '/rapport.php';
 require_once __DIR__ . '/journal.php';
 require_once __DIR__ . '/catalogue.php';
 
-/** Taille maximale d'un fichier de gabarit, en octets. */
+// taille max d'un fichier en octets
 const TAILLE_MAX_GABARIT = 200 * 1024;
 
+// statuts d'une version
 const STATUTS_VERSION_GABARIT = [
     'BROUILLON' => 'Brouillon (pas encore activé)',
     'ACTIF'     => 'Version active',
     'ARCHIVE'   => 'Archivée',
 ];
 
-// ---------- Lecture ----------
+// lecture
 
-/** Tous les gabarits, avec le numéro de leur version active et leur nombre de versions. */
+// tous les gabarits avec leur version active
 function gabaritsPourAdmin(PDO $pdo): array
 {
     $gabarits = $pdo->query(
@@ -39,6 +36,7 @@ function gabaritsPourAdmin(PDO $pdo): array
     return $gabarits;
 }
 
+// un gabarit par son id ou null
 function gabaritParId(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare('SELECT id, code, libelle, statut_requis, description, annexe FROM gabarit WHERE id = :id');
@@ -46,7 +44,7 @@ function gabaritParId(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
-/** Versions d'un gabarit, de la plus récente à la plus ancienne (le contenu du fichier n'est pas renvoyé). */
+// versions d'un gabarit sans le contenu du fichier
 function versionsGabarit(PDO $pdo, int $gabaritId): array
 {
     $requete = $pdo->prepare(
@@ -61,6 +59,7 @@ function versionsGabarit(PDO $pdo, int $gabaritId): array
     return $requete->fetchAll();
 }
 
+// une version avec son contenu ou null
 function versionGabaritParId(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare(
@@ -71,7 +70,7 @@ function versionGabaritParId(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
-/** Codes des types d'activité qui existent : code => id. */
+// types d'activité sous la forme code vers id
 function typesParCodeActivite(PDO $pdo): array
 {
     $types = [];
@@ -81,39 +80,38 @@ function typesParCodeActivite(PDO $pdo): array
     return $types;
 }
 
-// ---------- Création et chargement ----------
+// création et chargement
 
-/** Contrôle les valeurs saisies pour un nouveau gabarit. Renvoie les erreurs, une par champ du formulaire. */
+// vérifie un nouveau gabarit
 function erreursNouveauGabarit(PDO $pdo, array $v): array
 {
     $erreurs = [];
     if (preg_match('/^[A-Z][A-Z0-9_]{1,49}$/', $v['code']) !== 1) {
-        $erreurs['code'] = 'Le code doit commencer par une lettre majuscule et ne contenir que des majuscules, '
-            . 'des chiffres et des tirets bas (2 à 50 caractères).';
+        $erreurs['code'] = t('gabarit.erreur.code_format');
     } else {
         $requete = $pdo->prepare('SELECT COUNT(*) FROM gabarit WHERE code = :code');
         $requete->execute(['code' => $v['code']]);
         if ((int) $requete->fetchColumn() > 0) {
-            $erreurs['code'] = 'Ce code est déjà utilisé par un autre gabarit.';
+            $erreurs['code'] = t('gabarit.erreur.code_pris');
         }
     }
     if ($v['libelle'] === '') {
-        $erreurs['libelle'] = 'Le nom du gabarit est obligatoire.';
+        $erreurs['libelle'] = t('gabarit.erreur.libelle_obligatoire');
     } elseif (tropLong($v['libelle'], 255)) {
-        $erreurs['libelle'] = 'Le nom du gabarit ne doit pas dépasser 255 caractères.';
+        $erreurs['libelle'] = t('gabarit.erreur.libelle_trop_long');
     }
     if ($v['statut_requis'] === '') {
-        $erreurs['statut_requis'] = 'Le statut concerné est obligatoire.';
+        $erreurs['statut_requis'] = t('gabarit.erreur.statut_obligatoire');
     } elseif (tropLong($v['statut_requis'], 100)) {
-        $erreurs['statut_requis'] = 'Le statut ne doit pas dépasser 100 caractères.';
+        $erreurs['statut_requis'] = t('gabarit.erreur.statut_trop_long');
     }
     if (tropLong($v['description'], 1000)) {
-        $erreurs['description'] = 'La description ne doit pas dépasser 1000 caractères.';
+        $erreurs['description'] = t('gabarit.erreur.description_trop_longue');
     }
     return $erreurs;
 }
 
-/** Crée un gabarit (sans version : il n'a pas encore de mise en page). Renvoie son id. */
+// crée un gabarit sans version
 function creerGabarit(PDO $pdo, array $v): int
 {
     return dansTransaction($pdo, function () use ($pdo, $v): int {
@@ -132,32 +130,30 @@ function creerGabarit(PDO $pdo, array $v): int
     });
 }
 
-/**
- * Charge un fichier de gabarit : il est gardé en BROUILLON, sans être activé.
- * Le fichier n'est vérifié qu'à l'activation, mais un fichier vide, trop gros ou qui n'est pas du texte UTF-8
- * est refusé tout de suite (il ne pourrait pas être gardé en base).
- * Renvoie ['erreur' => ?string, 'version_id' => ?int].
- */
+// charge un fichier en brouillon sans l'activer
 function chargerVersionGabarit(PDO $pdo, int $gabaritId, string $nomFichier, string $contenu, ?string $maintenant = null): array
 {
+    // on refuse tout de suite un fichier vide trop gros ou pas en UTF-8
     if (gabaritParId($pdo, $gabaritId) === null) {
-        return ['erreur' => "Ce gabarit n'existe pas.", 'version_id' => null];
+        return ['erreur' => t('gabarit.erreur.inexistant'), 'version_id' => null];
     }
     if ($contenu === '' || trim($contenu) === '') {
-        return ['erreur' => 'Le fichier est vide.', 'version_id' => null];
+        return ['erreur' => t('gabarit.erreur.fichier_vide'), 'version_id' => null];
     }
     if (strlen($contenu) > TAILLE_MAX_GABARIT) {
-        return ['erreur' => 'Le fichier est trop gros (' . (TAILLE_MAX_GABARIT / 1024) . ' Ko au maximum).', 'version_id' => null];
+        return ['erreur' => t('gabarit.erreur.fichier_trop_gros', ['%taille%' => TAILLE_MAX_GABARIT / 1024]), 'version_id' => null];
     }
     if (!mb_check_encoding($contenu, 'UTF-8')) {
-        return ['erreur' => "Le fichier est corrompu ou n'est pas encodé en UTF-8 : il ne peut pas être chargé.", 'version_id' => null];
+        return ['erreur' => t('gabarit.erreur.fichier_encodage'), 'version_id' => null];
     }
     if (str_contains($contenu, "\0")) {
-        return ['erreur' => 'Le fichier est corrompu (il contient des octets nuls).', 'version_id' => null];
+        return ['erreur' => t('gabarit.erreur.fichier_octets_nuls'), 'version_id' => null];
     }
+    // on enlève le BOM et on nettoie le nom du fichier
     $contenu = preg_replace('/^\xEF\xBB\xBF/', '', $contenu) ?? $contenu;
     $nomFichier = mb_substr(preg_replace('/[^\p{L}\p{N}. _-]/u', '_', basename($nomFichier)) ?? '', 0, 200);
 
+    // si le JSON se lit on garde son titre pour la liste
     $definition = lireDefinitionGabarit($contenu);
     $titre = is_array($definition) && isset($definition['titre']) && is_string($definition['titre'])
         ? mb_substr($definition['titre'], 0, 255) : null;
@@ -170,7 +166,7 @@ function chargerVersionGabarit(PDO $pdo, int $gabaritId, string $nomFichier, str
     return ['erreur' => null, 'version_id' => $versionId];
 }
 
-/** Insère une version de gabarit avec le numéro suivant. Renvoie son id. */
+// insère une version avec le numéro suivant
 function creerLigneVersionGabarit(
     PDO $pdo,
     int $gabaritId,
@@ -201,9 +197,9 @@ function creerLigneVersionGabarit(
     return $id;
 }
 
-// ---------- Vérification ----------
+// vérification
 
-/** Décode le contenu d'un fichier de gabarit. Renvoie le tableau décodé, ou null si ce n'est pas du JSON valide. */
+// décode le JSON ou null
 function lireDefinitionGabarit(string $contenu): ?array
 {
     try {
@@ -214,56 +210,50 @@ function lireDefinitionGabarit(string $contenu): ?array
     return is_array($donnees) ? $donnees : null;
 }
 
-/**
- * Vérifie le contenu d'un gabarit avant son activation.
- *
- * Format attendu : {"titre": "...", "objet": "...", "rubriques": [{"libelle": "...", "types": ["CODE", ...]}, ...]}
- * Règles : JSON valide ; titre et objet non vides ; au moins une rubrique ; libellés de rubriques non vides et
- * différents ; chaque code est celui d'un type d'activité qui existe ; un type n'est rangé que dans une rubrique.
- *
- * Renvoie ['erreurs' => string[], 'definition' => ?array]. « definition » (titre, objet, rubriques => [libellé => codes])
- * n'est renseignée que si le gabarit est valide.
- */
+// vérifie le contenu d'un gabarit avant de l'activer
+// il faut un titre un objet et des rubriques avec des codes qui existent
+// un type ne peut être que dans une rubrique
 function verifierContenuGabarit(PDO $pdo, string $contenu): array
 {
+    // si on ne peut pas lire le fichier on s'arrête
     $erreurs = [];
     if (strlen($contenu) > TAILLE_MAX_GABARIT) {
-        return ['erreurs' => ['Le fichier est trop gros (' . (TAILLE_MAX_GABARIT / 1024) . ' Ko au maximum).'], 'definition' => null];
+        return ['erreurs' => [t('gabarit.erreur.fichier_trop_gros', ['%taille%' => TAILLE_MAX_GABARIT / 1024])], 'definition' => null];
     }
     if (!mb_check_encoding($contenu, 'UTF-8')) {
-        return ['erreurs' => ["Le fichier n'est pas encodé en UTF-8 : il est corrompu."], 'definition' => null];
+        return ['erreurs' => [t('gabarit.erreur.non_utf8')], 'definition' => null];
     }
     $donnees = lireDefinitionGabarit($contenu);
     if ($donnees === null) {
         return [
-            'erreurs' => ["Le fichier n'est pas un JSON valide (il est corrompu ou incomplet) : "
-                . 'il faut un objet avec les clés « titre », « objet » et « rubriques ».'],
+            'erreurs' => [t('gabarit.erreur.json_invalide')],
             'definition' => null,
         ];
     }
     if (array_is_list($donnees) && $donnees !== []) {
-        return ['erreurs' => ["Le fichier doit contenir un objet JSON (avec « titre », « objet » et « rubriques »), pas une liste."], 'definition' => null];
+        return ['erreurs' => [t('gabarit.erreur.json_liste')], 'definition' => null];
     }
 
     $titre = $donnees['titre'] ?? null;
     if (!is_string($titre) || trim($titre) === '') {
-        $erreurs[] = 'Le titre est manquant ou vide (clé « titre »).';
+        $erreurs[] = t('gabarit.erreur.titre_manquant');
     } elseif (tropLong($titre, 255)) {
-        $erreurs[] = 'Le titre ne doit pas dépasser 255 caractères.';
+        $erreurs[] = t('gabarit.erreur.titre_trop_long');
     }
     $objet = $donnees['objet'] ?? null;
     if (!is_string($objet) || trim($objet) === '') {
-        $erreurs[] = "L'objet est manquant ou vide (clé « objet »).";
+        $erreurs[] = t('gabarit.erreur.objet_manquant');
     } elseif (tropLong($objet, 2000)) {
-        $erreurs[] = "L'objet ne doit pas dépasser 2000 caractères.";
+        $erreurs[] = t('gabarit.erreur.objet_trop_long');
     }
 
+    // entre 1 et 30 rubriques
     $rubriquesBrutes = $donnees['rubriques'] ?? null;
     $rubriques = [];
     if (!is_array($rubriquesBrutes) || $rubriquesBrutes === [] || !array_is_list($rubriquesBrutes)) {
-        $erreurs[] = 'Il faut au moins une rubrique (clé « rubriques », une liste).';
+        $erreurs[] = t('gabarit.erreur.rubrique_aucune');
     } elseif (count($rubriquesBrutes) > 30) {
-        $erreurs[] = 'Un gabarit ne peut pas avoir plus de 30 rubriques.';
+        $erreurs[] = t('gabarit.erreur.rubriques_trop');
     } else {
         $typesConnus = typesParCodeActivite($pdo);
         $codesVus = [];
@@ -272,35 +262,36 @@ function verifierContenuGabarit(PDO $pdo, string $contenu): array
             $libelle = is_array($rubrique) ? ($rubrique['libelle'] ?? null) : null;
             $codes = is_array($rubrique) ? ($rubrique['types'] ?? null) : null;
             if (!is_string($libelle) || trim($libelle) === '') {
-                $erreurs[] = "Rubrique $numero : le libellé est manquant ou vide.";
+                $erreurs[] = t('gabarit.erreur.rubrique_libelle_manquant', ['%n%' => $numero]);
                 continue;
             }
             $libelle = trim($libelle);
             if (tropLong($libelle, 255)) {
-                $erreurs[] = "Rubrique $numero : le libellé ne doit pas dépasser 255 caractères.";
+                $erreurs[] = t('gabarit.erreur.rubrique_libelle_trop_long', ['%n%' => $numero]);
                 continue;
             }
             if (mb_strtolower($libelle, 'UTF-8') === mb_strtolower(RUBRIQUE_AUTRES, 'UTF-8')) {
-                $erreurs[] = "Rubrique $numero : « " . RUBRIQUE_AUTRES . ' » est réservée (elle reçoit automatiquement les types non rangés).';
+                $erreurs[] = t('gabarit.erreur.rubrique_reservee', ['%n%' => $numero, '%autres%' => RUBRIQUE_AUTRES]);
                 continue;
             }
             if (isset($rubriques[$libelle])) {
-                $erreurs[] = "Rubrique $numero : le libellé « $libelle » est déjà utilisé par une autre rubrique.";
+                $erreurs[] = t('gabarit.erreur.rubrique_doublon', ['%n%' => $numero, '%libelle%' => $libelle]);
                 continue;
             }
             if (!is_array($codes) || !array_is_list($codes)) {
-                $erreurs[] = "Rubrique « $libelle » : la liste « types » est manquante.";
+                $erreurs[] = t('gabarit.erreur.rubrique_sans_types', ['%libelle%' => $libelle]);
                 continue;
             }
+            // chaque code doit exister et être dans une seule rubrique
             $rubriques[$libelle] = [];
             foreach ($codes as $code) {
                 if (!is_string($code) || !isset($typesConnus[$code])) {
-                    $erreurs[] = "Rubrique « $libelle » : le type d'activité « " . (is_string($code) ? $code : json_encode($code))
-                        . " » n'existe pas dans le catalogue.";
+                    $codeLu = is_string($code) ? $code : json_encode($code);
+                    $erreurs[] = t('gabarit.erreur.rubrique_type_inconnu', ['%libelle%' => $libelle, '%code%' => $codeLu]);
                     continue;
                 }
                 if (isset($codesVus[$code])) {
-                    $erreurs[] = "Le type « $code » est rangé dans deux rubriques (« " . $codesVus[$code] . " » et « $libelle »).";
+                    $erreurs[] = t('gabarit.erreur.type_deux_rubriques', ['%code%' => $code, '%premiere%' => $codesVus[$code], '%libelle%' => $libelle]);
                     continue;
                 }
                 $codesVus[$code] = $libelle;
@@ -318,20 +309,17 @@ function verifierContenuGabarit(PDO $pdo, string $contenu): array
     ];
 }
 
-// ---------- Activation, archivage ----------
+// activation et archivage
 
-/**
- * Active une version en brouillon après l'avoir vérifiée. L'ancienne version active est archivée.
- * Renvoie les erreurs (liste vide si la version est activée).
- */
+// active un brouillon vérifié et archive l'ancienne version
 function activerVersionGabarit(PDO $pdo, int $versionId, ?string $maintenant = null): array
 {
     $version = versionGabaritParId($pdo, $versionId);
     if ($version === null) {
-        return ["Cette version n'existe pas."];
+        return [t('gabarit.erreur.version_inexistante')];
     }
     if ($version['statut'] !== 'BROUILLON') {
-        return ['Seule une version en brouillon peut être activée. Pour revenir à une ancienne mise en page, chargez à nouveau son fichier.'];
+        return [t('gabarit.erreur.activation_brouillon')];
     }
     $verification = verifierContenuGabarit($pdo, (string) $version['contenu']);
     if ($verification['definition'] === null) {
@@ -342,7 +330,7 @@ function activerVersionGabarit(PDO $pdo, int $versionId, ?string $maintenant = n
         $heure = horodatage($maintenant);
         $gabaritId = (int) $version['gabarit_id'];
 
-        // L'ancienne version active passe en archive : elle reste consultable et sert aux bilans rétroactifs.
+        // l'ancienne version passe en archive
         $requete = $pdo->prepare("SELECT id FROM gabarit_version WHERE gabarit_id = :gabarit AND statut = 'ACTIF'");
         $requete->execute(['gabarit' => $gabaritId]);
         foreach ($requete->fetchAll() as $ancienne) {
@@ -366,7 +354,7 @@ function activerVersionGabarit(PDO $pdo, int $versionId, ?string $maintenant = n
     return [];
 }
 
-/** Écrit les rubriques d'une version et la correspondance avec les types d'activité (codes déjà vérifiés). */
+// enregistre les rubriques d'une version
 function enregistrerRubriquesVersion(PDO $pdo, int $versionId, array $rubriques): void
 {
     $typesConnus = typesParCodeActivite($pdo);
@@ -392,15 +380,15 @@ function enregistrerRubriquesVersion(PDO $pdo, int $versionId, array $rubriques)
     }
 }
 
-/** Abandonne une version en brouillon (elle est supprimée). Une version active ou archivée est gardée. */
+// abandonne un brouillon
 function abandonnerVersionGabarit(PDO $pdo, int $versionId): ?string
 {
     $version = versionGabaritParId($pdo, $versionId);
     if ($version === null) {
-        return "Cette version n'existe pas.";
+        return t('gabarit.erreur.version_inexistante');
     }
     if ($version['statut'] !== 'BROUILLON') {
-        return "Seule une version en brouillon peut être abandonnée : une version active ou archivée est conservée pour les bilans rétroactifs.";
+        return t('gabarit.erreur.abandon_brouillon');
     }
     $avant = ligneJournal($pdo, 'gabarit_version', ['id' => $versionId]);
     dansTransaction($pdo, function () use ($pdo, $versionId, $avant): void {
@@ -411,18 +399,15 @@ function abandonnerVersionGabarit(PDO $pdo, int $versionId): ?string
     return null;
 }
 
-// ---------- Définition utilisée pour un rapport ----------
+// définition pour un rapport
 
-/** Nom de fichier d'un export à partir du code du gabarit et du numéro de version. */
+// nom du fichier d'un export
 function nomFichierGabarit(string $code, int $numero): string
 {
     return strtolower(preg_replace('/[^A-Za-z0-9_]/', '_', $code) ?? 'gabarit') . '_v' . $numero;
 }
 
-/**
- * Définition d'une version (titre, objet, fichier, rubriques => codes de types), relue depuis les tables
- * gabarit_rubrique et gabarit_rubrique_type.
- */
+// définition d'une version relue depuis les tables
 function definitionVersion(PDO $pdo, array $version, string $codeGabarit): array
 {
     $requete = $pdo->prepare(
@@ -450,7 +435,7 @@ function definitionVersion(PDO $pdo, array $version, string $codeGabarit): array
     ];
 }
 
-/** Version active d'un gabarit, ou null s'il n'en a pas. */
+// version active ou null
 function versionActiveGabarit(PDO $pdo, int $gabaritId): ?array
 {
     $requete = $pdo->prepare("SELECT id, numero, titre, objet, statut FROM gabarit_version WHERE gabarit_id = :gabarit AND statut = 'ACTIF'");
@@ -458,11 +443,7 @@ function versionActiveGabarit(PDO $pdo, int $gabaritId): ?array
     return $requete->fetch() ?: null;
 }
 
-/**
- * Définition à utiliser pour un rapport qui se termine à la date donnée : la version qui était active ce jour-là.
- * Un bilan rétroactif utilise donc l'ancienne version, même si une nouvelle a été activée depuis.
- * Renvoie null s'il n'y avait aucune version active à cette date : c'est alors la mise en page d'origine du code qui sert.
- */
+// la version qui était active à la fin de la période
 function definitionGabaritPourDate(PDO $pdo, array $gabarit, string $date): ?array
 {
     $fin = $date . ' 23:59:59';
@@ -479,10 +460,7 @@ function definitionGabaritPourDate(PDO $pdo, array $gabarit, string $date): ?arr
     return $version ? definitionVersion($pdo, $version, (string) $gabarit['code']) : null;
 }
 
-/**
- * Ajoute au gabarit la mise en page de la version qui était active à la fin de la période
- * (clés « annexe_definition » et « version_gabarit »). Sans version, le gabarit est renvoyé tel quel.
- */
+// ajoute au gabarit la mise en page de l'époque
 function appliquerVersionGabarit(PDO $pdo, ?array $gabarit, string $dateFin): ?array
 {
     if ($gabarit === null || !isset($gabarit['id']) || !dateValide($dateFin)) {
@@ -496,11 +474,7 @@ function appliquerVersionGabarit(PDO $pdo, ?array $gabarit, string $dateFin): ?a
     return $gabarit;
 }
 
-/**
- * Mise en page actuelle d'un gabarit : sa version active, sinon la mise en page d'origine du code (ANNEXES_CARRIERE),
- * sinon null (gabarit de rapport simple, sans rubriques).
- * Forme : ['titre', 'objet', 'rubriques' => [libellé => codes], 'version' => int|null].
- */
+// mise en page actuelle d'un gabarit
 function definitionCourante(PDO $pdo, array $gabarit): ?array
 {
     $active = versionActiveGabarit($pdo, (int) $gabarit['id']);
@@ -520,9 +494,9 @@ function definitionCourante(PDO $pdo, array $gabarit): ?array
     ];
 }
 
-// ---------- Correspondance types d'activité / rubriques ----------
+// correspondance types et rubriques
 
-/** Rubrique de chaque type d'une définition : code du type => libellé de la rubrique. */
+// rubrique de chaque type
 function rubriqueParCode(array $definition): array
 {
     $parCode = [];
@@ -534,20 +508,16 @@ function rubriqueParCode(array $definition): array
     return $parCode;
 }
 
-/**
- * Enregistre une nouvelle correspondance : $affectations = id du type => libellé de la rubrique ('' = aucune rubrique,
- * le type tombe dans « Autres activités »). Elle crée une nouvelle version, activée tout de suite ;
- * l'ancienne est archivée. Renvoie les erreurs (liste vide si c'est fait).
- */
+// enregistre une nouvelle correspondance et crée une nouvelle version
 function enregistrerCorrespondance(PDO $pdo, int $gabaritId, array $affectations, ?string $maintenant = null): array
 {
     $gabarit = gabaritParId($pdo, $gabaritId);
     if ($gabarit === null) {
-        return ["Ce gabarit n'existe pas."];
+        return [t('gabarit.erreur.inexistant')];
     }
     $courante = definitionCourante($pdo, $gabarit);
     if ($courante === null) {
-        return ["Ce gabarit n'a pas encore de rubriques : chargez d'abord un fichier de gabarit."];
+        return [t('gabarit.erreur.sans_rubriques')];
     }
 
     $codeParId = array_flip(typesParCodeActivite($pdo));
@@ -556,14 +526,14 @@ function enregistrerCorrespondance(PDO $pdo, int $gabaritId, array $affectations
     foreach ($affectations as $typeId => $libelle) {
         $typeId = (int) $typeId;
         if (!isset($codeParId[$typeId])) {
-            $erreurs[] = "Un des types d'activité n'existe pas.";
+            $erreurs[] = t('gabarit.erreur.type_inexistant');
             continue;
         }
         if ($libelle === '') {
             continue;
         }
         if (!array_key_exists($libelle, $nouvelles)) {
-            $erreurs[] = "La rubrique « $libelle » n'existe pas dans ce gabarit.";
+            $erreurs[] = t('gabarit.erreur.rubrique_inexistante', ['%libelle%' => $libelle]);
             continue;
         }
         $nouvelles[$libelle][] = $codeParId[$typeId];

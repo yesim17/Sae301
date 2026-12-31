@@ -1,16 +1,16 @@
 <?php
 // controller/catalogue.php
-// US-23 : catalogue d'activités. Réservé à l'administrateur fonctionnel (permission CATALOGUE_ADMIN, vérifiée
-// dans index.php). Les règles sont dans model/catalogue.php.
+// catalogue des types d'activités pour l'admin fonctionnel
 
 require_once __DIR__ . '/../model/catalogue.php';
 
-/** Page d'ensemble : catégories (ajout, renommage, activation) et types regroupés par catégorie. */
+// page du catalogue
 function pageCatalogue(PDO $pdo): void
 {
     $categories = categoriesCatalogue($pdo);
     $types = typesCatalogue($pdo);
 
+    // on range les types par catégorie
     $parCategorie = [];
     foreach ($categories as $categorie) {
         $parCategorie[$categorie['libelle']] = [];
@@ -25,7 +25,7 @@ function pageCatalogue(PDO $pdo): void
     ]);
 }
 
-/** Ajoute une catégorie, ou renomme / active / désactive une catégorie existante. */
+// ajoute ou modifie une catégorie
 function enregistrerCategorieCatalogue(PDO $pdo): void
 {
     exigerPost();
@@ -34,11 +34,12 @@ function enregistrerCategorieCatalogue(PDO $pdo): void
     if ($erreur !== null) {
         flash('erreur', $erreur);
     } else {
-        flash('succes', $id === 0 ? 'Catégorie ajoutée.' : 'Catégorie enregistrée.');
+        flash('succes', t($id === 0 ? 'catalogue.message.categorie_ajoutee' : 'catalogue.message.categorie_enregistree'));
     }
     rediriger('catalogue');
 }
 
+// lit le formulaire d'un type
 function lireFormulaireType(bool $creation): array
 {
     return [
@@ -51,6 +52,7 @@ function lireFormulaireType(bool $creation): array
     ];
 }
 
+// lit le formulaire d'un champ
 function lireFormulaireChamp(): array
 {
     $ordre = post('ordre');
@@ -64,13 +66,13 @@ function lireFormulaireChamp(): array
     ];
 }
 
-/** Création d'un type (sans id) ou page d'un type : ses informations, ses champs et son historique de versions. */
+// sans id on crée un type sinon on affiche sa page
 function pageTypeActivite(PDO $pdo): void
 {
     $id = idDepuis(get('id'));
     $type = $id > 0 ? typeParId($pdo, $id) : null;
     if ($id > 0 && $type === null) {
-        erreur(404, "Ce type d'activité n'existe pas.");
+        erreur(404, t('catalogue.erreur.type_inexistant'));
     }
 
     $categories = categoriesCatalogue($pdo);
@@ -83,6 +85,7 @@ function pageTypeActivite(PDO $pdo): void
         : ['code' => '', 'libelle' => '', 'description' => '', 'categorie' => $categories[0]['libelle'] ?? '', 'est_collectif' => false, 'motif' => ''];
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        // le code d'un type ne change jamais
         $valeurs = lireFormulaireType($type === null);
         if ($type !== null) {
             $valeurs['code'] = $type['code'];
@@ -91,11 +94,14 @@ function pageTypeActivite(PDO $pdo): void
         if (!$erreurs) {
             if ($type === null) {
                 $nouvelId = creerTypeActivite($pdo, $valeurs);
-                flash('succes', "Type d'activité créé (version 1).");
+                flash('succes', t('catalogue.message.type_cree'));
                 rediriger('type-activite', ['id' => $nouvelId]);
             }
+            // nouvelle version seulement si quelque chose a changé
             $numero = modifierTypeActivite($pdo, (int) $type['id'], $valeurs, $valeurs['motif']);
-            flash('succes', $numero === null ? "Rien n'a changé : aucune nouvelle version." : "Type enregistré : version $numero créée.");
+            flash('succes', $numero === null
+                ? t('catalogue.message.rien_change')
+                : t('catalogue.message.type_enregistre', ['%numero%' => $numero]));
             rediriger('type-activite', ['id' => $type['id']]);
         }
     }
@@ -110,7 +116,7 @@ function pageTypeActivite(PDO $pdo): void
     afficher('catalogue/type', $variables);
 }
 
-/** Active ou désactive un type. */
+// active ou désactive un type
 function changerEtatType(PDO $pdo): void
 {
     exigerPost();
@@ -120,11 +126,11 @@ function changerEtatType(PDO $pdo): void
     if ($erreur !== null) {
         erreur(404, $erreur);
     }
-    flash('succes', $actif ? 'Type réactivé : il réapparaît dans le formulaire de déclaration.' : 'Type désactivé : il ne sera plus proposé, les déclarations existantes le gardent.');
+    flash('succes', t($actif ? 'catalogue.message.type_reactive' : 'catalogue.message.type_desactive'));
     rediriger(post('retour') === 'type' ? 'type-activite' : 'catalogue', post('retour') === 'type' ? ['id' => $id] : []);
 }
 
-/** Supprime un type qui n'a jamais servi. Un type déjà utilisé est refusé : il faut le désactiver. */
+// supprime un type qui n'a jamais servi
 function supprimerType(PDO $pdo): void
 {
     exigerPost();
@@ -134,23 +140,24 @@ function supprimerType(PDO $pdo): void
         flash('erreur', $erreur);
         rediriger('type-activite', ['id' => $id]);
     }
-    flash('succes', "Type d'activité supprimé.");
+    flash('succes', t('catalogue.message.type_supprime'));
     rediriger('catalogue');
 }
 
-/** Ajoute un champ à un type (champ_id = 0) ou modifie un champ ajouté. */
+// ajoute ou modifie un champ
 function enregistrerChamp(PDO $pdo): void
 {
     exigerPost();
+    // le champ doit bien appartenir au type
     $typeId = idDepuis(post('type_id'));
     $type = typeParId($pdo, $typeId);
     if ($type === null) {
-        erreur(404, "Ce type d'activité n'existe pas.");
+        erreur(404, t('catalogue.erreur.type_inexistant'));
     }
     $champId = idDepuis(post('champ_id'));
     $champ = $champId > 0 ? champParId($pdo, $champId) : null;
     if ($champId > 0 && ($champ === null || (int) $champ['type_activite_id'] !== $typeId)) {
-        erreur(404, "Ce champ n'existe pas.");
+        erreur(404, t('catalogue.erreur.champ_inexistant'));
     }
 
     $valeurs = lireFormulaireChamp();
@@ -165,27 +172,31 @@ function enregistrerChamp(PDO $pdo): void
         rediriger('type-activite', ['id' => $typeId]);
     }
 
+    // chaque changement crée une nouvelle version du type
     if ($champ === null) {
         ajouterChampType($pdo, $typeId, $valeurs);
-        flash('succes', 'Champ ajouté : nouvelle version du type. ' . ($valeurs['obligatoire']
-            ? "Il n'est exigé que pour les déclarations créées à partir du " . dateFr($valeurs['date_effet']) . '.' : ''));
+        $message = t('catalogue.message.champ_ajoute');
+        if ($valeurs['obligatoire']) {
+            $message .= ' ' . t('catalogue.message.champ_ajoute_obligatoire', ['%date%' => dateFr($valeurs['date_effet'])]);
+        }
+        flash('succes', $message);
     } else {
         modifierChampType($pdo, $champId, $valeurs);
-        flash('succes', 'Champ modifié : nouvelle version du type.');
+        flash('succes', t('catalogue.message.champ_modifie'));
     }
     rediriger('type-activite', ['id' => $typeId]);
 }
 
-/** Désactive ou réactive un champ ajouté. */
+// active ou désactive un champ
 function changerEtatChamp(PDO $pdo): void
 {
     exigerPost();
     $champ = champParId($pdo, idDepuis(post('champ_id')));
     if ($champ === null) {
-        erreur(404, "Ce champ n'existe pas.");
+        erreur(404, t('catalogue.erreur.champ_inexistant'));
     }
     $actif = post('actif') === '1';
     changerEtatChampType($pdo, (int) $champ['id'], $actif);
-    flash('succes', $actif ? 'Champ réactivé.' : 'Champ désactivé : il n\'est plus demandé, les déclarations existantes le gardent.');
+    flash('succes', t($actif ? 'catalogue.message.champ_reactive' : 'catalogue.message.champ_desactive'));
     rediriger('type-activite', ['id' => $champ['type_activite_id']]);
 }

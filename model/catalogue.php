@@ -1,29 +1,21 @@
 <?php
 // model/catalogue.php
-// US-23 : catalogue d'activités paramétrable par l'administrateur fonctionnel.
-//
-// - les catégories et les types d'activité se créent et se modifient depuis l'application ;
-// - un type déjà utilisé ne se supprime pas, il se désactive ;
-// - l'administrateur peut ajouter des champs à un type (table type_activite_champ), en plus des champs de base
-//   du code (CHAMPS_PAR_TYPE). Un champ a une date d'effet : un champ obligatoire ne s'impose qu'aux déclarations
-//   créées à partir de cette date, donc les déclarations déjà enregistrées restent valides ;
-// - chaque modification d'un type ou de ses champs crée une nouvelle version (table catalogue_version), et les
-//   anciennes versions restent consultables.
+// catalogue des activités modifiable par l'admin fonctionnel
+// un type déjà utilisé ne se supprime pas il se désactive
+// un champ ajouté compte seulement à partir de sa date d'effet
+// chaque modification crée une nouvelle version
 
 require_once __DIR__ . '/activite.php';
 require_once __DIR__ . '/journal.php';
 
-/** Formats possibles pour un champ ajouté (mêmes valeurs que CHAMPS_PAR_TYPE). */
+// formats possibles pour un champ ajouté
 const FORMATS_CHAMP = [
     'texte'  => 'Texte',
     'nombre' => 'Nombre positif',
     'date'   => 'Date',
 ];
 
-/**
- * Tables qui pointent vers un type d'activité : tant qu'une ligne s'y trouve, le type est « utilisé »
- * (nom de la table, nom de la colonne). Ces noms sont écrits ici, jamais reçus d'un formulaire.
- */
+// tables qui utilisent un type d'activité
 const REFERENCES_TYPE_ACTIVITE = [
     ['activite', 'type_activite_id'],
     ['fusion_activite', 'type_activite_id'],
@@ -31,19 +23,20 @@ const REFERENCES_TYPE_ACTIVITE = [
     ['import_ligne', 'ancien_type_activite_id'],
 ];
 
-/** Une valeur booléenne lue en base (true avec PostgreSQL, 1 avec SQLite) devient un vrai booléen. */
+// transforme un booléen de la base en vrai booléen PHP
 function versBooleen($valeur): bool
 {
     return $valeur === true || $valeur === 1 || $valeur === '1' || $valeur === 't' || $valeur === 'true';
 }
 
-/** Date et heure du moment, au format de la base. $maintenant permet de fixer l'heure dans les tests. */
+// date et heure du moment
+// $maintenant sert pour les tests
 function horodatage(?string $maintenant = null): string
 {
     return $maintenant ?? date('Y-m-d H:i:s');
 }
 
-/** Exécute $travail dans une transaction (ou dans celle qui est déjà ouverte). */
+// lance $travail dans une transaction et annule tout en cas d'erreur
 function dansTransaction(PDO $pdo, callable $travail)
 {
     if ($pdo->inTransaction()) {
@@ -62,13 +55,14 @@ function dansTransaction(PDO $pdo, callable $travail)
     }
 }
 
-// ---------- Catégories ----------
+// catégories
 
 function categoriesCatalogue(PDO $pdo): array
 {
     return $pdo->query('SELECT id, libelle, ordre, est_active FROM categorie_activite ORDER BY ordre, libelle')->fetchAll();
 }
 
+// une catégorie par son id ou null
 function categorieParId(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare('SELECT id, libelle, ordre, est_active FROM categorie_activite WHERE id = :id');
@@ -76,27 +70,25 @@ function categorieParId(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
-/** Contrôle le nom d'une catégorie. Renvoie le message d'erreur, ou null. */
+// vérifie le nom d'une catégorie
 function erreurCategorie(PDO $pdo, string $libelle, int $id): ?string
 {
     if ($libelle === '') {
-        return 'Le nom de la catégorie est obligatoire.';
+        return t('catalogue.erreur.categorie_obligatoire');
     }
     if (tropLong($libelle, 50)) {
-        return 'Le nom de la catégorie ne doit pas dépasser 50 caractères.';
+        return t('catalogue.erreur.categorie_trop_longue');
     }
     $requete = $pdo->prepare('SELECT COUNT(*) FROM categorie_activite WHERE LOWER(libelle) = LOWER(:libelle) AND id <> :id');
     $requete->execute(['libelle' => $libelle, 'id' => $id]);
     if ((int) $requete->fetchColumn() > 0) {
-        return 'Une catégorie porte déjà ce nom.';
+        return t('catalogue.erreur.categorie_existe');
     }
     return null;
 }
 
-/**
- * Crée une catégorie ($id = 0) ou modifie son nom et son état. Renvoie le message d'erreur, ou null si c'est fait.
- * Renommer une catégorie renomme aussi celle des types qui l'utilisent (clé étrangère ON UPDATE CASCADE).
- */
+// crée ou modifie une catégorie
+// la renommer renomme aussi celle des types
 function enregistrerCategorie(PDO $pdo, int $id, string $libelle, bool $active): ?string
 {
     $libelle = trim($libelle);
@@ -105,6 +97,7 @@ function enregistrerCategorie(PDO $pdo, int $id, string $libelle, bool $active):
         return $erreur;
     }
 
+    // une nouvelle catégorie va à la fin du menu
     if ($id === 0) {
         return dansTransaction($pdo, function () use ($pdo, $libelle): ?string {
             $ordre = (int) $pdo->query('SELECT COALESCE(MAX(ordre), 0) + 1 FROM categorie_activite')->fetchColumn();
@@ -121,7 +114,7 @@ function enregistrerCategorie(PDO $pdo, int $id, string $libelle, bool $active):
 
     $avant = ligneJournal($pdo, 'categorie_activite', ['id' => $id]);
     if ($avant === null) {
-        return "Cette catégorie n'existe pas.";
+        return t('catalogue.erreur.categorie_inexistante');
     }
     return dansTransaction($pdo, function () use ($pdo, $id, $libelle, $active, $avant): ?string {
         $requete = $pdo->prepare('UPDATE categorie_activite SET libelle = :libelle, est_active = :active WHERE id = :id');
@@ -131,9 +124,9 @@ function enregistrerCategorie(PDO $pdo, int $id, string $libelle, bool $active):
     });
 }
 
-// ---------- Types d'activité ----------
+// types d'activité
 
-/** Tous les types, actifs ou non, dans l'ordre des catégories, avec le nombre d'activités qui les utilisent. */
+// tous les types avec le nombre d'activités qui les utilisent
 function typesCatalogue(PDO $pdo): array
 {
     return $pdo->query(
@@ -145,6 +138,7 @@ function typesCatalogue(PDO $pdo): array
     )->fetchAll();
 }
 
+// un type par son id ou null
 function typeParId(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare(
@@ -154,51 +148,49 @@ function typeParId(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
-/**
- * Contrôle les valeurs saisies pour un type. $existant est le type modifié (null pour une création).
- * Renvoie les erreurs, une par champ du formulaire.
- */
+// vérifie les valeurs d'un type
 function erreursType(PDO $pdo, array $v, ?array $existant): array
 {
     $erreurs = [];
 
+    // le code en majuscules et pas déjà pris
     if ($existant === null) {
         if ($v['code'] === '') {
-            $erreurs['code'] = 'Le code est obligatoire.';
+            $erreurs['code'] = t('catalogue.erreur.code_obligatoire');
         } elseif (preg_match('/^[A-Z][A-Z0-9_]{1,49}$/', $v['code']) !== 1) {
-            $erreurs['code'] = 'Le code doit commencer par une lettre majuscule et ne contenir que des majuscules, '
-                . 'des chiffres et des tirets bas (2 à 50 caractères).';
+            $erreurs['code'] = t('catalogue.erreur.code_format');
         } else {
             $requete = $pdo->prepare('SELECT COUNT(*) FROM type_activite WHERE code = :code');
             $requete->execute(['code' => $v['code']]);
             if ((int) $requete->fetchColumn() > 0) {
-                $erreurs['code'] = 'Ce code est déjà utilisé par un autre type.';
+                $erreurs['code'] = t('catalogue.erreur.code_pris');
             }
         }
     }
 
     if ($v['libelle'] === '') {
-        $erreurs['libelle'] = 'Le nom du type est obligatoire.';
+        $erreurs['libelle'] = t('catalogue.erreur.libelle_obligatoire');
     } elseif (tropLong($v['libelle'], 255)) {
-        $erreurs['libelle'] = 'Le nom du type ne doit pas dépasser 255 caractères.';
+        $erreurs['libelle'] = t('catalogue.erreur.libelle_trop_long');
     }
     if (tropLong($v['description'], 1000)) {
-        $erreurs['description'] = 'La description ne doit pas dépasser 1000 caractères.';
+        $erreurs['description'] = t('catalogue.erreur.description_trop_longue');
     }
 
+    // la catégorie doit être active sauf si le type l'avait déjà
     $requete = $pdo->prepare('SELECT est_active FROM categorie_activite WHERE libelle = :libelle');
     $requete->execute(['libelle' => $v['categorie']]);
     $categorie = $requete->fetch();
     $categorieInchangee = $existant !== null && $existant['categorie'] === $v['categorie'];
     if ($categorie === false) {
-        $erreurs['categorie'] = 'Choisissez une catégorie de la liste.';
+        $erreurs['categorie'] = t('catalogue.erreur.categorie_choisir');
     } elseif (!versBooleen($categorie['est_active']) && !$categorieInchangee) {
-        $erreurs['categorie'] = 'Cette catégorie est désactivée : choisissez-en une autre.';
+        $erreurs['categorie'] = t('catalogue.erreur.categorie_desactivee');
     }
     return $erreurs;
 }
 
-/** Copie d'un type et de ses champs ajoutés, telle qu'elle est gardée dans une version du catalogue. */
+// copie d'un type et de ses champs pour une version
 function instantaneType(PDO $pdo, int $typeId): array
 {
     $type = typeParId($pdo, $typeId);
@@ -225,11 +217,7 @@ function instantaneType(PDO $pdo, int $typeId): array
     ];
 }
 
-/**
- * Enregistre une version du type : sa copie actuelle, avec le motif de la modification.
- * $incrementer = false pour la toute première version (la colonne version vaut déjà 1).
- * Renvoie le numéro de la version.
- */
+// enregistre une version du type avec le motif
 function consignerVersionType(PDO $pdo, int $typeId, string $motif, bool $incrementer = true, ?string $maintenant = null): int
 {
     if ($incrementer) {
@@ -255,7 +243,7 @@ function consignerVersionType(PDO $pdo, int $typeId, string $motif, bool $increm
     return $numero;
 }
 
-/** Crée un type d'activité (version 1). Les valeurs ont déjà été contrôlées par erreursType(). Renvoie son id. */
+// crée un type en version 1
 function creerTypeActivite(PDO $pdo, array $v, ?string $maintenant = null): int
 {
     return dansTransaction($pdo, function () use ($pdo, $v, $maintenant): int {
@@ -279,17 +267,15 @@ function creerTypeActivite(PDO $pdo, array $v, ?string $maintenant = null): int
     });
 }
 
-/**
- * Modifie un type (nom, description, catégorie, collectif). Une nouvelle version est créée seulement si
- * quelque chose a changé. Renvoie le numéro de la version créée, ou null si rien n'a changé.
- */
+// modifie un type et crée une version seulement si ça a changé
 function modifierTypeActivite(PDO $pdo, int $id, array $v, string $motif, ?string $maintenant = null): ?int
 {
     $avant = ligneJournal($pdo, 'type_activite', ['id' => $id]);
     $type = typeParId($pdo, $id);
     if ($avant === null || $type === null) {
-        throw new InvalidArgumentException("Ce type d'activité n'existe pas.");
+        throw new InvalidArgumentException(t('catalogue.erreur.type_inexistant'));
     }
+    // on regarde si quelque chose a vraiment changé
     $description = $v['description'] !== '' ? $v['description'] : null;
     $change = $type['libelle'] !== $v['libelle']
         || (string) $type['description'] !== (string) $description
@@ -314,7 +300,7 @@ function modifierTypeActivite(PDO $pdo, int $id, array $v, string $motif, ?strin
     });
 }
 
-/** Nombre d'enregistrements (activités, fusions, lignes d'import) qui utilisent ce type. */
+// nombre de fois où le type est utilisé
 function usagesTypeActivite(PDO $pdo, int $id): int
 {
     $total = 0;
@@ -326,22 +312,22 @@ function usagesTypeActivite(PDO $pdo, int $id): int
     return $total;
 }
 
-/**
- * Supprime un type qui n'a jamais servi. Un type déjà utilisé n'est pas supprimé : seule la désactivation
- * est possible. Renvoie le message d'erreur, ou null si le type est supprimé.
- */
+// supprime un type qui n'a jamais servi
 function supprimerTypeActivite(PDO $pdo, int $id): ?string
 {
     $avant = ligneJournal($pdo, 'type_activite', ['id' => $id]);
     if ($avant === null) {
-        return "Ce type d'activité n'existe pas.";
+        return t('catalogue.erreur.type_inexistant');
     }
     $usages = usagesTypeActivite($pdo, $id);
     if ($usages > 0) {
-        return "Ce type est déjà utilisé ($usages enregistrement" . ($usages > 1 ? 's' : '')
-            . ") : il ne peut pas être supprimé, seulement désactivé. Les déclarations existantes gardent leur type.";
+        if ($usages === 1) {
+            return t('catalogue.erreur.type_utilise_un');
+        }
+        return t('catalogue.erreur.type_utilise_plusieurs', ['%n%' => $usages]);
     }
 
+    // d'abord ses champs et ses versions puis le type
     return dansTransaction($pdo, function () use ($pdo, $id, $avant): ?string {
         foreach (champsAjoutesDuType($pdo, $id) as $champ) {
             $champAvant = ligneJournal($pdo, 'type_activite_champ', ['id' => (int) $champ['id']]);
@@ -358,12 +344,12 @@ function supprimerTypeActivite(PDO $pdo, int $id): ?string
     });
 }
 
-/** Active ou désactive un type (il disparaît du formulaire de déclaration, ses activités restent). */
+// active ou désactive un type
 function changerEtatTypeActivite(PDO $pdo, int $id, bool $actif, ?string $maintenant = null): ?string
 {
     $avant = ligneJournal($pdo, 'type_activite', ['id' => $id]);
     if ($avant === null) {
-        return "Ce type d'activité n'existe pas.";
+        return t('catalogue.erreur.type_inexistant');
     }
     if (versBooleen($avant['est_actif']) === $actif) {
         return null;
@@ -377,9 +363,9 @@ function changerEtatTypeActivite(PDO $pdo, int $id, bool $actif, ?string $mainte
     return null;
 }
 
-// ---------- Champs ajoutés aux types ----------
+// champs ajoutés aux types
 
-/** Champs ajoutés par l'administrateur à un type (actifs ou non), dans l'ordre d'affichage. */
+// champs ajoutés à un type dans l'ordre d'affichage
 function champsAjoutesDuType(PDO $pdo, int $typeId): array
 {
     $requete = $pdo->prepare(
@@ -390,10 +376,7 @@ function champsAjoutesDuType(PDO $pdo, int $typeId): array
     return $requete->fetchAll();
 }
 
-/**
- * Ajoute à chaque type de la liste ses champs actifs ajoutés par l'administrateur (clé « champs_admin »).
- * À appeler après typesActivite() : la déclaration d'activité en a besoin pour son formulaire et sa validation.
- */
+// ajoute à chaque type ses champs actifs ajoutés
 function chargerChampsCatalogue(PDO $pdo, array $types): array
 {
     $parType = [];
@@ -410,7 +393,7 @@ function chargerChampsCatalogue(PDO $pdo, array $types): array
     return $types;
 }
 
-/** Retire de la liste les types dont la catégorie est désactivée : ils ne sont plus proposés à la déclaration. */
+// enlève les types dont la catégorie est désactivée
 function filtrerCategoriesActives(PDO $pdo, array $types): array
 {
     $inactives = [];
@@ -422,12 +405,7 @@ function filtrerCategoriesActives(PDO $pdo, array $types): array
     return array_values(array_filter($types, fn (array $type): bool => !isset($inactives[$type['categorie'] ?? ''])));
 }
 
-/**
- * Champs d'un type pour une déclaration créée à la date donnée (aujourd'hui par défaut) : les champs de base
- * du code, puis les champs ajoutés dont la date d'effet est atteinte. Un champ ajouté plus tard ne s'impose
- * donc pas à une déclaration plus ancienne.
- * Forme : nom => ['libelle' => ..., 'format' => ..., 'obligatoire' => bool].
- */
+// champs d'un type pour une déclaration créée à cette date
 function champsDuType(?array $type, ?string $dateCreation = null): array
 {
     if ($type === null) {
@@ -435,6 +413,7 @@ function champsDuType(?array $type, ?string $dateCreation = null): array
     }
     $date = $dateCreation ?? date('Y-m-d');
     $champs = CHAMPS_PAR_TYPE[$type['code'] ?? ''] ?? [];
+    // on saute les champs désactivés ou pas encore en vigueur
     foreach ($type['champs_admin'] ?? [] as $champ) {
         if (!versBooleen($champ['est_actif']) || (string) $champ['date_effet'] > $date) {
             continue;
@@ -448,46 +427,43 @@ function champsDuType(?array $type, ?string $dateCreation = null): array
     return $champs;
 }
 
-/**
- * Contrôle les valeurs saisies pour un champ ajouté. $champExistant est le champ modifié (null pour un ajout).
- * Renvoie les erreurs, une par champ du formulaire.
- */
+// vérifie les valeurs d'un champ ajouté
 function erreursChamp(PDO $pdo, array $type, array $v, ?array $champExistant): array
 {
     $erreurs = [];
 
+    // nom technique en minuscules et pas déjà pris
     if ($champExistant === null) {
         if (preg_match('/^[a-z][a-z0-9_]{1,39}$/', $v['nom']) !== 1) {
-            $erreurs['nom'] = 'Le nom technique doit commencer par une lettre minuscule et ne contenir que des minuscules, '
-                . 'des chiffres et des tirets bas (2 à 40 caractères).';
+            $erreurs['nom'] = t('catalogue.erreur.nom_format');
         } elseif (isset((CHAMPS_PAR_TYPE[$type['code']] ?? [])[$v['nom']])) {
-            $erreurs['nom'] = 'Ce nom est déjà celui d\'un champ de base de ce type.';
+            $erreurs['nom'] = t('catalogue.erreur.nom_champ_base');
         } else {
             $requete = $pdo->prepare('SELECT COUNT(*) FROM type_activite_champ WHERE type_activite_id = :type AND nom = :nom');
             $requete->execute(['type' => (int) $type['id'], 'nom' => $v['nom']]);
             if ((int) $requete->fetchColumn() > 0) {
-                $erreurs['nom'] = 'Ce type a déjà un champ de ce nom.';
+                $erreurs['nom'] = t('catalogue.erreur.nom_pris');
             }
         }
     }
     if ($v['libelle'] === '') {
-        $erreurs['libelle'] = 'Le libellé est obligatoire.';
+        $erreurs['libelle'] = t('catalogue.erreur.libelle_champ_obligatoire');
     } elseif (tropLong($v['libelle'], 255)) {
-        $erreurs['libelle'] = 'Le libellé ne doit pas dépasser 255 caractères.';
+        $erreurs['libelle'] = t('catalogue.erreur.libelle_champ_trop_long');
     }
     if (!isset(FORMATS_CHAMP[$v['format']])) {
-        $erreurs['format'] = 'Choisissez un format dans la liste.';
+        $erreurs['format'] = t('catalogue.erreur.format_choisir');
     }
     if (!dateValide($v['date_effet'])) {
-        $erreurs['date_effet'] = "La date d'effet n'est pas valide.";
+        $erreurs['date_effet'] = t('catalogue.erreur.date_effet_invalide');
     }
     if ($v['ordre'] < 0 || $v['ordre'] > 999) {
-        $erreurs['ordre'] = "L'ordre doit être compris entre 0 et 999.";
+        $erreurs['ordre'] = t('catalogue.erreur.ordre_invalide');
     }
     return $erreurs;
 }
 
-/** Ajoute un champ à un type et crée une nouvelle version du type. Renvoie l'id du champ. */
+// ajoute un champ et crée une version du type
 function ajouterChampType(PDO $pdo, int $typeId, array $v, ?string $maintenant = null): int
 {
     return dansTransaction($pdo, function () use ($pdo, $typeId, $v, $maintenant): int {
@@ -508,6 +484,7 @@ function ajouterChampType(PDO $pdo, int $typeId, array $v, ?string $maintenant =
     });
 }
 
+// un champ par son id ou null
 function champParId(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare(
@@ -518,13 +495,13 @@ function champParId(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
-/** Modifie un champ ajouté (le nom technique ne change pas) et crée une nouvelle version du type. */
+// modifie un champ et crée une version du type
 function modifierChampType(PDO $pdo, int $champId, array $v, ?string $maintenant = null): void
 {
     $avant = ligneJournal($pdo, 'type_activite_champ', ['id' => $champId]);
     $champ = champParId($pdo, $champId);
     if ($avant === null || $champ === null) {
-        throw new InvalidArgumentException("Ce champ n'existe pas.");
+        throw new InvalidArgumentException(t('catalogue.erreur.champ_inexistant'));
     }
     dansTransaction($pdo, function () use ($pdo, $champId, $champ, $v, $avant, $maintenant): void {
         $requete = $pdo->prepare(
@@ -541,13 +518,14 @@ function modifierChampType(PDO $pdo, int $champId, array $v, ?string $maintenant
     });
 }
 
-/** Désactive ou réactive un champ ajouté (il n'est jamais supprimé : des descriptions le mentionnent). */
+// active ou désactive un champ
+// on ne le supprime jamais car des descriptions l'utilisent
 function changerEtatChampType(PDO $pdo, int $champId, bool $actif, ?string $maintenant = null): ?string
 {
     $avant = ligneJournal($pdo, 'type_activite_champ', ['id' => $champId]);
     $champ = champParId($pdo, $champId);
     if ($avant === null || $champ === null) {
-        return "Ce champ n'existe pas.";
+        return t('catalogue.erreur.champ_inexistant');
     }
     if (versBooleen($champ['est_actif']) === $actif) {
         return null;
@@ -567,9 +545,9 @@ function changerEtatChampType(PDO $pdo, int $champId, bool $actif, ?string $main
     return null;
 }
 
-// ---------- Versions ----------
+// versions
 
-/** Versions d'un type, de la plus récente à la plus ancienne, avec leur contenu décodé (clé « donnees »). */
+// versions d'un type de la plus récente à la plus ancienne
 function versionsType(PDO $pdo, int $typeId): array
 {
     $requete = $pdo->prepare(
