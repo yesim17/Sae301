@@ -1,13 +1,13 @@
 // assets/app.js
-// Comportements de la page : les contrôles qui font foi restent côté serveur, en PHP.
+// le js du site mais les vraies vérifications sont faites en PHP
 
+// tout est dans une fonction pour ne pas avoir de variables globales
 (function () {
-    // ---------- Formulaire de déclaration d'activité ----------
+    // formulaire de déclaration
     const formulaire = document.getElementById('form-activite');
     if (formulaire) {
-        // Changer de type n'affiche ou ne masque que les champs propres au type :
-        // les champs communs ne sont jamais touchés et gardent donc leur saisie.
-        // Les champs des blocs masqués sont désactivés, donc non envoyés avec le formulaire.
+        // changer de type affiche seulement les champs de ce type
+        // les champs cachés sont désactivés donc pas envoyés
         const selectType = document.getElementById('type_activite_id');
         const blocsType = formulaire.querySelectorAll('[data-champs-type]');
         function afficherChampsDuType() {
@@ -22,7 +22,7 @@
         selectType.addEventListener('change', afficherChampsDuType);
         afficherChampsDuType();
 
-        // Onglets : "Co-participants" n'est accessible que pour une activité collective.
+        // onglets et co-participants seulement en collective
         const ongletInfos = document.getElementById('onglet-infos');
         const ongletCo = document.getElementById('onglet-co');
         const panneauInfos = document.getElementById('panneau-infos');
@@ -37,7 +37,7 @@
         ongletInfos.addEventListener('click', function () { ouvrirOnglet('infos'); });
         ongletCo.addEventListener('click', function () { ouvrirOnglet('co'); });
 
-        // Lignes de co-participants.
+        // lignes de co-participants
         const liste = document.getElementById('liste-participants');
         const boutonAjouter = document.getElementById('ajouter-participant');
         const modele = document.getElementById('modele-participant');
@@ -48,22 +48,22 @@
             liste.insertAdjacentHTML('beforeend', html);
         }
         boutonAjouter.addEventListener('click', ajouterLigne);
+        // bouton retirer d'une ligne
         liste.addEventListener('click', function (evenement) {
             if (evenement.target.classList.contains('retirer-ligne')) {
                 evenement.target.closest('.ligne-participant').remove();
             }
         });
 
-        // En mode "collective", seuls les types collectifs (data-collectif) restent proposés :
-        // projet de recherche, événement scientifique, plateforme, encadrement partagé.
-        // Un type devenu indisponible est désélectionné. Le serveur refait ce contrôle.
+        // en mode collective on garde seulement les types collectifs
+        // le serveur vérifie aussi
         function filtrerTypes(collective) {
             Array.from(selectType.options).forEach(function (option) {
                 const proposee = option.value === '' || !collective || option.dataset.collectif === '1';
                 option.hidden = !proposee;
                 option.disabled = !proposee;
             });
-            // Une catégorie dont aucun type n'est proposé est masquée.
+            // on cache une catégorie qui n'a plus de type
             selectType.querySelectorAll('optgroup').forEach(function (groupe) {
                 groupe.hidden = !Array.from(groupe.children).some(function (option) { return !option.disabled; });
             });
@@ -75,7 +75,7 @@
         const modeCoche = formulaire.querySelector('input[name="mode"]:checked');
         filtrerTypes(modeCoche !== null && modeCoche.value === 'collective');
 
-        // Passer de "individuelle" à "collective" active l'onglet des co-participants.
+        // passer en collective ouvre l'onglet des co-participants
         formulaire.querySelectorAll('input[name="mode"]').forEach(function (bouton) {
             bouton.addEventListener('change', function () {
                 const collective = bouton.value === 'collective' && bouton.checked;
@@ -92,10 +92,11 @@
             });
         });
 
+        // on ouvre l'onglet choisi par PHP
         ouvrirOnglet(formulaire.dataset.onglet);
     }
 
-    // ---------- Sélection multiple dans le dossier ----------
+    // tout sélectionner dans le dossier
     const toutSelectionner = document.getElementById('tout-selectionner');
     if (toutSelectionner) {
         const cases = document.querySelectorAll('.case-activite');
@@ -106,47 +107,49 @@
         });
     }
 
-    // ---------- US-12 : envoi d'un fichier d'import avec barre de progression ----------
-    // Un gros fichier met du temps à partir : la barre montre l'avancement de l'envoi, puis l'analyse des lignes.
-    // Sans JavaScript, le formulaire est envoyé normalement. Le serveur répond par l'adresse de la page à ouvrir
-    // (en-tête X-Envoi-Progression, voir controller/import.php).
+    // barre de progression pour l'envoi d'un fichier d'import
+    // sans js le formulaire part normalement
     document.querySelectorAll('form[data-progression]').forEach(function (formulaireImport) {
         formulaireImport.addEventListener('submit', function (evenement) {
             const barre = formulaireImport.querySelector('progress');
             const etat = formulaireImport.querySelector('[data-etat]');
             const bouton = formulaireImport.querySelector('button[type="submit"]');
+            // les textes sont dans la vue dans la bonne langue
+            // sinon on laisse l'envoi normal
             if (!barre || !window.FormData || !formulaireImport.checkValidity()) {
                 return;
             }
             evenement.preventDefault();
             barre.hidden = false;
             bouton.disabled = true;
+            // on envoie nous-mêmes pour suivre l'avancement
             const requete = new XMLHttpRequest();
             requete.open('POST', formulaireImport.action);
             requete.setRequestHeader('X-Envoi-Progression', '1');
             requete.upload.addEventListener('progress', function (avancement) {
                 if (avancement.lengthComputable) {
                     barre.value = Math.round(avancement.loaded * 100 / avancement.total);
-                    etat.textContent = 'Envoi du fichier : ' + barre.value + ' %';
+                    etat.textContent = etat.dataset.envoi.replace('%pourcent%', barre.value);
                 }
             });
             requete.upload.addEventListener('load', function () {
                 barre.removeAttribute('value');
-                etat.textContent = 'Fichier reçu : lecture et contrôle des lignes en cours…';
+                etat.textContent = etat.dataset.recu;
             });
             requete.addEventListener('load', function () {
                 const reponse = requete.responseText.trim();
+                // le serveur renvoie une adresse donc on y va
                 if (requete.status === 200 && reponse.indexOf('index.php?') === 0) {
                     window.location.href = reponse;
                 } else {
-                    // Page complète (formulaire avec erreurs, page d'erreur) : on l'affiche telle quelle.
+                    // sinon on affiche la page reçue
                     document.open();
                     document.write(requete.responseText);
                     document.close();
                 }
             });
             requete.addEventListener('error', function () {
-                etat.textContent = "L'envoi a échoué. Vérifiez votre connexion puis réessayez.";
+                etat.textContent = etat.dataset.echec;
                 bouton.disabled = false;
             });
             requete.send(new FormData(formulaireImport));

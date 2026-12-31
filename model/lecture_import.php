@@ -1,29 +1,22 @@
 <?php
 // model/lecture_import.php
-// US-12 : lecture des fichiers importés et des identifiants de chercheur, sans toucher à la base de données.
-// - fichier BibTeX (.bib) : une référence devient une publication (type, titre, date, description, clé) ;
-// - fichier CSV d'enseignement : une ligne devient un enseignement ;
-// - ORCID, IdHAL, IdRef : vérification du format (et de la clé de contrôle de l'ORCID).
-// Chaque ligne lue garde la liste de ses anomalies ; une anomalie « bloquante » empêchera son enregistrement.
-// Les contrôles qui demandent la base (personnel, doublons, gel) sont faits ensuite par model/import.php.
+// lecture des fichiers importés sans toucher à la base
+// BibTeX pour les publications et CSV pour les enseignements
 
 require_once __DIR__ . '/doublon.php';
 
-/**
- * Taille maximale d'un fichier importé (2 Mo, la limite par défaut de PHP : upload_max_filesize) et nombre
- * maximal de lignes lues. 2 Mo, c'est déjà plusieurs milliers de références BibTeX.
- */
+// taille max d'un fichier et nombre max de lignes
 const TAILLE_MAX_IMPORT = 2 * 1024 * 1024;
 const LIGNES_MAX_IMPORT = 2000;
 
-/** Identifiants de chercheur enregistrés dans le profil (colonnes de la table personnel). */
+// identifiants de chercheur du profil
 const IDENTIFIANTS_CHERCHEUR = ['orcid' => 'ORCID', 'idhal' => 'IdHAL', 'idref' => 'IdRef'];
 
-/** Champ de l'API de HAL qui correspond à chaque identifiant. */
+// champ de l'API HAL pour chaque identifiant
 const CHAMPS_HAL = ['idhal' => 'authIdHal_s', 'orcid' => 'authORCIDIdExt_s', 'idref' => 'authIdRefIdExt_s'];
 const URL_API_HAL = 'https://api.archives-ouvertes.fr/search/';
 
-/** Type de document BibTeX => code du type d'activité (table type_activite). */
+// type BibTeX vers type d'activité
 const TYPES_BIBTEX = [
     'article'       => 'PUBLI_ARTICLE',
     'inproceedings' => 'PUBLI_COMM_ACTES',
@@ -36,14 +29,14 @@ const TYPES_BIBTEX = [
     'misc'          => 'PUBLI_PREPRINT',
 ];
 
-/** Début du nom d'un mois (anglais ou français, sans accent) => numéro du mois. « juin » et « juil » d'abord. */
+// début du nom d'un mois vers son numéro
 const MOIS_BIBTEX = [
     'juin' => 6, 'juil' => 7, 'jan' => 1, 'feb' => 2, 'fev' => 2, 'mar' => 3, 'apr' => 4, 'avr' => 4,
     'may' => 5, 'mai' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'aou' => 8, 'sep' => 9, 'oct' => 10,
     'nov' => 11, 'dec' => 12,
 ];
 
-/** Lettres accentuées écrites en LaTeX dans les fichiers BibTeX : \'e donne é, \c{c} donne ç... */
+// accents écrits en LaTeX dans les fichiers BibTeX
 const ACCENTS_LATEX = [
     "'" => ['a' => 'á', 'e' => 'é', 'i' => 'í', 'o' => 'ó', 'u' => 'ú', 'y' => 'ý', 'c' => 'ć', 'n' => 'ń',
             'A' => 'Á', 'E' => 'É', 'I' => 'Í', 'O' => 'Ó', 'U' => 'Ú'],
@@ -55,39 +48,33 @@ const ACCENTS_LATEX = [
     'c' => ['c' => 'ç', 'C' => 'Ç'],
 ];
 
-/** Champs gardés tels quels (sans traduire le LaTeX) : un ~ ou un -- y fait partie de la valeur. */
+// champs gardés tels quels
 const CHAMPS_BRUTS_BIBTEX = ['url', 'doi', 'hal_id', 'eprint', 'isbn', 'orcid', 'idhal', 'idref'];
 
-/** Autres commandes LaTeX courantes dans les titres. */
+// autres commandes LaTeX courantes
 const COMMANDES_LATEX = [
     '\\&' => '&', '\\%' => '%', '\\_' => '_', '\\$' => '$', '\\#' => '#',
     '\\oe' => 'œ', '\\OE' => 'Œ', '\\ae' => 'æ', '\\AE' => 'Æ', '\\ss' => 'ß',
     '---' => '—', '--' => '–', '~' => ' ',
 ];
 
-/**
- * Colonnes du fichier d'enseignement (true = obligatoire). La première ligne du fichier doit les nommer.
- * Exemple : identifiant;date;enseignement;type;formation;heures
- */
+// colonnes du fichier d'enseignement et true si obligatoire
 const COLONNES_ENSEIGNEMENT = [
     'identifiant' => true, 'date' => true, 'enseignement' => true, 'heures' => true,
     'type' => false, 'formation' => false,
 ];
 
-/** Autres noms acceptés pour une colonne (ils sont écrits sans accent ni majuscule, espaces remplacés par _). */
+// autres noms acceptés pour une colonne
 const ALIAS_COLONNES_ENSEIGNEMENT = [
     'orcid' => 'identifiant', 'idhal' => 'identifiant', 'idref' => 'identifiant', 'enseignant' => 'identifiant',
     'intitule' => 'enseignement', 'cours' => 'enseignement', 'module' => 'enseignement',
     'volume_horaire' => 'heures', 'nb_heures' => 'heures', 'nombre_d_heures' => 'heures', 'groupe' => 'formation',
 ];
 
-// ---------- Identifiants de chercheur (ORCID, IdHAL, IdRef) ----------
+// identifiants de chercheur
 
-/**
- * ORCID au format 0000-0002-1825-0097, ou null s'il est mal écrit.
- * L'adresse https://orcid.org/... est acceptée. Le dernier caractère est une clé de contrôle
- * (norme ISO 7064 11-2) : une faute de frappe dans les chiffres est donc détectée.
- */
+// ORCID au bon format ou null
+// le dernier caractère est une clé de contrôle
 function normaliserOrcid(string $valeur): ?string
 {
     $valeur = strtoupper(trim($valeur));
@@ -105,7 +92,7 @@ function normaliserOrcid(string $valeur): ?string
     return $chiffres[15] === $cle ? $valeur : null;
 }
 
-/** IdHAL (lettres minuscules, chiffres, tirets et points, par exemple jean-dupont), ou null. */
+// IdHAL ou null
 function normaliserIdHal(string $valeur): ?string
 {
     $valeur = strtolower(trim($valeur));
@@ -116,7 +103,7 @@ function normaliserIdHal(string $valeur): ?string
     return $valeur;
 }
 
-/** IdRef : 8 chiffres suivis d'un chiffre ou de X (03181589X). L'adresse https://www.idref.fr/... est acceptée. */
+// IdRef ou null
 function normaliserIdRef(string $valeur): ?string
 {
     $valeur = strtoupper(trim($valeur));
@@ -124,6 +111,7 @@ function normaliserIdRef(string $valeur): ?string
     return preg_match('/^[0-9]{8}[0-9X]$/', $valeur) ? $valeur : null;
 }
 
+// met un identifiant au bon format ou null
 function normaliserIdentifiant(string $nom, string $valeur): ?string
 {
     if ($nom === 'orcid') {
@@ -135,9 +123,9 @@ function normaliserIdentifiant(string $nom, string $valeur): ?string
     return normaliserIdRef($valeur);
 }
 
-// ---------- Outils communs ----------
+// outils communs
 
-/** Texte en minuscules, sans accents ni ponctuation : sert à comparer deux titres. */
+// texte simplifié pour comparer deux titres
 function texteComparable(string $texte): string
 {
     $texte = strtr(mb_strtolower($texte, 'UTF-8'), SANS_ACCENTS);
@@ -145,18 +133,14 @@ function texteComparable(string $texte): string
     return trim(preg_replace('/\s+/', ' ', $texte));
 }
 
-/**
- * Clé qui identifie une donnée importée (doi:..., hal:..., ens:...). Elle est gardée dans activite.cle_import.
- * La colonne fait 255 caractères : une clé plus longue est remplacée par son empreinte md5,
- * qui est toujours la même pour la même valeur.
- */
+// clé d'une donnée importée gardée dans cle_import
 function cleImport(string $prefixe, string $valeur): string
 {
     $cle = $prefixe . ':' . $valeur;
     return strlen($cle) <= 255 ? $cle : $prefixe . ':md5:' . md5($valeur);
 }
 
-/** Un fichier enregistré par Excel n'est pas toujours en UTF-8 : il est alors converti. */
+// un fichier Excel n'est pas toujours en UTF-8
 function texteEnUtf8(string $texte): string
 {
     if (strncmp($texte, "\xEF\xBB\xBF", 3) === 0) {
@@ -165,7 +149,7 @@ function texteEnUtf8(string $texte): string
     return mb_check_encoding($texte, 'UTF-8') ? $texte : mb_convert_encoding($texte, 'UTF-8', 'Windows-1252');
 }
 
-/** Description de l'activité : un champ propre au type par ligne, « Libellé : valeur » (comme la déclaration). */
+// description avec un champ du type par ligne
 function descriptionImport(array $champs, array $valeurs): ?string
 {
     $lignes = [];
@@ -178,7 +162,7 @@ function descriptionImport(array $champs, array $valeurs): ?string
     return $lignes ? implode("\n", $lignes) : null;
 }
 
-/** Ligne vide, remplie ensuite par la lecture du fichier puis par les contrôles en base. */
+// ligne vide remplie ensuite
 function nouvelleLigneImport(int $numero): array
 {
     return [
@@ -195,6 +179,7 @@ function nouvelleLigneImport(int $numero): array
     ];
 }
 
+// ajoute une anomalie à une ligne
 function signalerAnomalie(array $ligne, string $message, bool $bloquante): array
 {
     $ligne['anomalies'][] = $message;
@@ -204,9 +189,9 @@ function signalerAnomalie(array $ligne, string $message, bool $bloquante): array
     return $ligne;
 }
 
-// ---------- Lecture d'un fichier BibTeX ----------
+// lecture d'un fichier BibTeX
 
-/** Position de l'accolade (ou de la parenthèse) qui ferme celle ouverte en $ouverture, ou null. */
+// position de l'accolade qui ferme ou null
 function finDuBloc(string $texte, int $ouverture): ?int
 {
     $ouvrante = $texte[$ouverture];
@@ -226,7 +211,7 @@ function finDuBloc(string $texte, int $ouverture): ?int
     return null;
 }
 
-/** Position du guillemet qui ferme celui ouvert en $ouverture (les guillemets entre accolades ne comptent pas). */
+// position du guillemet qui ferme
 function finDesGuillemets(string $texte, int $ouverture): ?int
 {
     $profondeur = 0;
@@ -243,17 +228,13 @@ function finDesGuillemets(string $texte, int $ouverture): ?int
     return null;
 }
 
-/** Caractère autorisé dans un nom de champ ou une valeur sans accolades (nombre, abréviation de mois). */
+// caractère autorisé dans un nom de champ
 function caractereDeNom(string $caractere): bool
 {
     return ctype_alnum($caractere) || strpos('_-:.+/', $caractere) !== false;
 }
 
-/**
- * Lit les champs d'une référence : « nom = {valeur} », « nom = "valeur" » ou « nom = 2024 »,
- * séparés par des virgules. Renvoie ['cle' => clé de citation, 'champs' => [nom => valeur]],
- * ou null si la référence est mal écrite.
- */
+// lit les champs d'une référence
 function lireChampsBibtex(string $corps): ?array
 {
     $virgule = strpos($corps, ',');
@@ -283,7 +264,7 @@ function lireChampsBibtex(string $corps): ?array
         }
         $i++;
 
-        // La valeur peut être faite de plusieurs morceaux reliés par # : on les met bout à bout.
+        // les morceaux reliés par # sont mis bout à bout
         $valeur = '';
         while (true) {
             while ($i < $n && ctype_space($corps[$i])) {
@@ -330,12 +311,7 @@ function lireChampsBibtex(string $corps): ?array
     return ['cle' => trim(substr($corps, 0, $virgule)), 'champs' => $champs];
 }
 
-/**
- * Lit un fichier BibTeX et renvoie ses références, dans l'ordre du fichier :
- * ['numero' => 1, 'type' => 'article', 'cle' => 'dupont2024', 'champs' => ['title' => ..., 'author' => ...]],
- * ou ['numero' => 2, 'type' => 'article', 'erreur' => message] pour une référence mal écrite.
- * Les blocs @comment, @string et @preamble ne sont pas des références : ils sont ignorés.
- */
+// lit un fichier BibTeX et renvoie ses références
 function lireBibtex(string $texte): array
 {
     $references = [];
@@ -351,7 +327,7 @@ function lireBibtex(string $texte): array
         while ($i < $longueur && ctype_space($texte[$i])) {
             $i++;
         }
-        // Un @ qui n'est pas suivi de « type{ » (une adresse mail dans un commentaire...) est ignoré.
+        // un @ qui n'est pas une référence est ignoré
         if ($type === '' || $i >= $longueur || ($texte[$i] !== '{' && $texte[$i] !== '(')) {
             $position = $arobase + 1;
             continue;
@@ -364,15 +340,15 @@ function lireBibtex(string $texte): array
         $numero++;
         if ($fin === null) {
             $references[] = ['numero' => $numero, 'type' => $type,
-                'erreur' => "Référence @$type mal fermée : il manque une accolade « } »."];
-            // On reprend la lecture juste après le @ : les références suivantes sont quand même lues.
+                'erreur' => t('import.anomalie.bibtex_mal_fermee', ['%type%' => $type])];
+            // on reprend juste après le @
             $position = $arobase + 1;
             continue;
         }
         $lu = lireChampsBibtex(substr($texte, $i + 1, $fin - $i - 1));
         if ($lu === null) {
             $references[] = ['numero' => $numero, 'type' => $type,
-                'erreur' => "Référence @$type mal écrite : chaque champ doit avoir la forme nom = {valeur}."];
+                'erreur' => t('import.anomalie.bibtex_mal_ecrite', ['%type%' => $type])];
         } else {
             $references[] = ['numero' => $numero, 'type' => $type, 'cle' => $lu['cle'], 'champs' => $lu['champs']];
         }
@@ -381,7 +357,7 @@ function lireBibtex(string $texte): array
     return $references;
 }
 
-/** Remplace les commandes LaTeX (accents, &...) par les caractères, retire les accolades et les espaces en trop. */
+// enlève le LaTeX d'un texte
 function nettoyerTexteBibtex(string $texte): string
 {
     $remplacements = COMMANDES_LATEX;
@@ -392,7 +368,6 @@ function nettoyerTexteBibtex(string $texte): string
             $remplacements['{\\' . $commande . ' ' . $lettre . '}'] = $accentuee;
             $remplacements['\\' . $commande . ' ' . $lettre] = $accentuee;
             if ($commande !== 'c') {
-                // \cc serait ambigu ; pour les autres accents, \'e s'écrit aussi sans accolades.
                 $remplacements['\\' . $commande . $lettre] = $accentuee;
             }
         }
@@ -404,15 +379,15 @@ function nettoyerTexteBibtex(string $texte): string
     $remplacements['\\"{\\i}'] = 'ï';
     $remplacements['{\\"\\i}'] = 'ï';
 
-    // strtr essaie toujours le remplacement le plus long d'abord : « \~n » passe avant « ~ ».
+    // strtr remplace d'abord le plus long
     $texte = strtr($texte, $remplacements);
-    // Les autres commandes (\textit, \emph...) sont retirées, leur contenu est gardé.
+    // les autres commandes sont enlevées mais on garde leur contenu
     $texte = preg_replace('/\\\\[a-zA-Z]+\s*/', '', $texte);
     $texte = str_replace(['{', '}'], '', $texte);
     return trim(preg_replace('/\s+/', ' ', $texte));
 }
 
-/** « Dupont, Jean and Martin, Sophie and others » devient « Jean Dupont, Sophie Martin, et al. » */
+// met les auteurs dans le bon ordre
 function auteursBibtex(string $auteurs): string
 {
     if (trim($auteurs) === '') {
@@ -433,13 +408,14 @@ function auteursBibtex(string $auteurs): string
     return implode(', ', $noms);
 }
 
-/** DOI sans l'adresse https://doi.org/ devant, en minuscules (un DOI ne tient pas compte de la casse). */
+// DOI sans l'adresse devant et en minuscules
 function nettoyerDoi(string $doi): string
 {
     $doi = strtolower(trim($doi));
     return preg_replace('#^(https?://(dx\.)?doi\.org/|doi:)#', '', $doi);
 }
 
+// numéro du mois ou 0 si on ne le reconnaît pas
 function moisBibtex(string $mois): int
 {
     $mois = strtr(mb_strtolower(trim($mois), 'UTF-8'), SANS_ACCENTS);
@@ -454,7 +430,7 @@ function moisBibtex(string $mois): int
     return 0;
 }
 
-/** Valeurs des champs propres aux types de publication (CHAMPS_PAR_TYPE), lues dans la référence. */
+// champs propres aux publications
 function champsPropresBibtex(array $champs): array
 {
     $doi = nettoyerDoi($champs['doi'] ?? '');
@@ -489,10 +465,7 @@ function champsPropresBibtex(array $champs): array
     ];
 }
 
-/**
- * Transforme une référence BibTeX en ligne d'import : type d'activité, titre, date, description et clé,
- * avec les anomalies trouvées dans le fichier lui-même. Le rattachement au personnel se fait ensuite, en base.
- */
+// transforme une référence en ligne d'import
 function ligneDepuisReference(array $reference): array
 {
     $ligne = nouvelleLigneImport($reference['numero']);
@@ -504,45 +477,45 @@ function ligneDepuisReference(array $reference): array
 
     $titre = $champs['title'] ?? '';
     if ($titre === '') {
-        $ligne = signalerAnomalie($ligne, 'Titre manquant.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.titre_manquant'), true);
     } elseif (tropLong($titre, 255)) {
         $titre = mb_substr($titre, 0, 255, 'UTF-8');
-        $ligne = signalerAnomalie($ligne, 'Titre raccourci à 255 caractères.', false);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.titre_raccourci'), false);
     }
     $ligne['titre'] = $titre;
 
-    // Date : l'année est obligatoire, le mois facultatif (on prend alors le 1er du mois, ou le 1er janvier).
+    // l'année est obligatoire et le mois facultatif
     $annee = substr($champs['year'] ?? ($champs['date'] ?? ''), 0, 4);
     if (!ctype_digit($annee) || (int) $annee < 1900 || (int) $annee > (int) date('Y') + 1) {
-        $ligne = signalerAnomalie($ligne, 'Année de publication manquante ou invalide.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.annee_invalide'), true);
     } else {
         $mois = moisBibtex($champs['month'] ?? '');
         $ligne['date_activite'] = sprintf('%04d-%02d-01', (int) $annee, $mois > 0 ? $mois : 1);
     }
 
     if (!isset(TYPES_BIBTEX[$type])) {
-        $ligne = signalerAnomalie($ligne, "Type de document « @$type » non pris en charge (acceptés : @"
-            . implode(', @', array_keys(TYPES_BIBTEX)) . ').', true);
+        $acceptes = '@' . implode(', @', array_keys(TYPES_BIBTEX));
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.type_non_pris', ['%type%' => $type, '%acceptes%' => $acceptes]), true);
     } else {
         $ligne['type_code'] = TYPES_BIBTEX[$type];
         $champsDuType = CHAMPS_PAR_TYPE[$ligne['type_code']];
         $valeurs = champsPropresBibtex($champs);
         foreach ($champsDuType as $nom => $champ) {
             if ($champ['obligatoire'] && trim($valeurs[$nom]) === '') {
-                $ligne = signalerAnomalie($ligne, 'Champ obligatoire manquant : « ' . $champ['libelle'] . ' ».', true);
+                $ligne = signalerAnomalie($ligne, t('import.anomalie.champ_manquant', ['%champ%' => $champ['libelle']]), true);
             }
         }
         $ligne['description'] = descriptionImport($champsDuType, $valeurs);
     }
 
-    // Identifiant du chercheur écrit dans la référence (facultatif) : orcid, idhal ou idref.
+    // identifiant du chercheur s'il y en a un
     foreach (array_keys(IDENTIFIANTS_CHERCHEUR) as $nom) {
         if (($champs[$nom] ?? '') !== '' && $ligne['identifiant'] === null) {
             $ligne['identifiant'] = mb_substr($champs[$nom], 0, 100, 'UTF-8');
         }
     }
 
-    // Clé de la publication : son DOI, sinon son identifiant HAL, sinon son titre et son année.
+    // clé avec le DOI sinon l'id HAL sinon le titre et l'année
     $doi = nettoyerDoi($champs['doi'] ?? '');
     $hal = strtolower(preg_replace('/v[0-9]+$/i', '', $champs['hal_id'] ?? ''));
     if ($doi !== '') {
@@ -555,7 +528,7 @@ function ligneDepuisReference(array $reference): array
     return $ligne;
 }
 
-/** Message d'erreur si le texte n'est pas un fichier BibTeX utilisable, sinon null. */
+// erreur si ce n'est pas du BibTeX utilisable
 function erreurFormatBibtex(string $texte): ?string
 {
     if (strpos($texte, "\0") !== false) {
@@ -567,12 +540,9 @@ function erreurFormatBibtex(string $texte): ?string
     return null;
 }
 
-// ---------- Lecture d'un fichier CSV d'enseignement ----------
+// lecture d'un fichier CSV
 
-/**
- * Lignes d'un fichier CSV (séparateur ; , ou tabulation, deviné sur la première ligne).
- * Chaque ligne : ['numero' => numéro dans le fichier, 'valeurs' => [...]]. Les lignes vides sont sautées.
- */
+// lignes d'un CSV avec le séparateur deviné
 function lireCsv(string $texte): array
 {
     $texte = texteEnUtf8($texte);
@@ -586,7 +556,7 @@ function lireCsv(string $texte): array
         $separateur = "\t";
     }
 
-    // fgetcsv() gère les valeurs entre guillemets (qui peuvent contenir le séparateur) : on passe par un flux.
+    // fgetcsv gère les guillemets donc on passe par un flux
     $flux = fopen('php://temp', 'r+');
     fwrite($flux, $texte);
     rewind($flux);
@@ -603,7 +573,7 @@ function lireCsv(string $texte): array
     return $lignes;
 }
 
-/** Noms de colonnes de la première ligne, écrits sans accent ni majuscule, avec les alias remplacés. */
+// noms des colonnes de la première ligne
 function entetesEnseignement(array $valeurs): array
 {
     $entetes = [];
@@ -614,7 +584,7 @@ function entetesEnseignement(array $valeurs): array
     return $entetes;
 }
 
-/** Message d'erreur si le fichier n'est pas un CSV d'enseignement utilisable, sinon null. */
+// erreur si ce n'est pas un CSV utilisable
 function erreurFormatEnseignement(string $texte): ?string
 {
     if (strpos($texte, "\0") !== false) {
@@ -640,7 +610,7 @@ function erreurFormatEnseignement(string $texte): ?string
     return null;
 }
 
-/** Date écrite JJ/MM/AAAA ou AAAA-MM-JJ, renvoyée au format AAAA-MM-JJ, ou null si elle n'existe pas. */
+// date au format AAAA-MM-JJ ou null
 function dateDepuisTexte(string $texte): ?string
 {
     $texte = trim($texte);
@@ -650,57 +620,56 @@ function dateDepuisTexte(string $texte): ?string
     return dateValide($texte) ? $texte : null;
 }
 
-/** Transforme une ligne du fichier d'enseignement en ligne d'import (le personnel est cherché ensuite, en base). */
+// transforme une ligne du fichier en ligne d'import
 function ligneDepuisEnseignement(int $numero, array $entetes, array $valeurs): array
 {
     $ligne = nouvelleLigneImport($numero);
     $ligne['type_code'] = 'ENS';
     $donnees = array_fill_keys(array_keys(COLONNES_ENSEIGNEMENT), '');
     foreach ($entetes as $position => $nom) {
-        // Si deux colonnes portent le même nom (orcid et idhal par exemple), la première remplie compte.
+        // si deux colonnes ont le même nom la première remplie compte
         if (isset($donnees[$nom]) && $donnees[$nom] === '') {
             $donnees[$nom] = trim((string) ($valeurs[$position] ?? ''));
         }
     }
 
     if ($donnees['identifiant'] === '') {
-        $ligne = signalerAnomalie($ligne, 'Identifiant du personnel manquant.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.identifiant_manquant'), true);
     } else {
         $ligne['identifiant'] = mb_substr($donnees['identifiant'], 0, 100, 'UTF-8');
     }
 
     $ligne['date_activite'] = dateDepuisTexte($donnees['date']);
     if ($ligne['date_activite'] === null) {
-        $ligne = signalerAnomalie($ligne, 'Date invalide « ' . $donnees['date'] . ' » : écrivez JJ/MM/AAAA ou AAAA-MM-JJ.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.date_invalide', ['%date%' => $donnees['date']]), true);
     }
 
     $heures = str_replace(',', '.', $donnees['heures']);
     if (!is_numeric($heures) || (float) $heures <= 0 || (float) $heures > 1000) {
-        $ligne = signalerAnomalie($ligne, "Nombre d'heures invalide « " . $donnees['heures'] . ' » : un nombre positif est attendu.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.heures_invalides', ['%heures%' => $donnees['heures']]), true);
         $heures = '';
     } else {
-        // 24.50 s'affiche 24.5, et 24.00 s'affiche 24.
+        // on enlève les zéros inutiles
         $heures = rtrim(rtrim(number_format((float) $heures, 2, '.', ''), '0'), '.');
     }
 
     if ($donnees['enseignement'] === '') {
-        $ligne = signalerAnomalie($ligne, "Intitulé de l'enseignement manquant.", true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.intitule_manquant'), true);
     }
     if (tropLong($donnees['type'], 20) || tropLong($donnees['formation'], 255)) {
-        $ligne = signalerAnomalie($ligne, 'Type ou formation trop long (20 et 255 caractères au maximum).', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.type_trop_long'), true);
     }
     $titre = $donnees['enseignement'] . ($donnees['type'] !== '' ? ' (' . $donnees['type'] . ')' : '');
     if (tropLong($titre, 255)) {
         $titre = mb_substr($titre, 0, 255, 'UTF-8');
-        $ligne = signalerAnomalie($ligne, 'Intitulé raccourci à 255 caractères.', false);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.intitule_raccourci'), false);
     }
     $ligne['titre'] = $titre;
     $ligne['description'] = descriptionImport(CHAMPS_PAR_TYPE['ENS'], [
         'volume_horaire' => $heures, 'formation' => $donnees['formation'],
     ]);
 
-    // Clé : le même enseignement, de même type, pour la même formation et à la même date. Les heures n'en font
-    // pas partie : c'est la valeur qu'un nouvel import vient mettre à jour.
+    // clé de l'enseignement sans les heures qui peuvent être mises à jour
     if ($ligne['date_activite'] !== null && $donnees['enseignement'] !== '') {
         $ligne['cle'] = cleImport('ens', $ligne['date_activite'] . ' ' . texteComparable($donnees['enseignement'])
             . ' | ' . texteComparable($donnees['type']) . ' | ' . texteComparable($donnees['formation']));
@@ -708,9 +677,9 @@ function ligneDepuisEnseignement(int $numero, array $entetes, array $valeurs): a
     return $ligne;
 }
 
-// ---------- HAL ----------
+// HAL
 
-/** Adresse de l'API de HAL qui renvoie, au format BibTeX, les publications liées à cet identifiant. */
+// adresse de l'API HAL pour cet identifiant
 function adresseHal(string $nom, string $valeur): string
 {
     return URL_API_HAL . '?' . http_build_query([

@@ -1,90 +1,95 @@
 <?php
-// US-12 : rapport d'un import. Avant validation, c'est la prévisualisation (rien n'est encore enregistré) ;
-// ensuite, c'est le compte rendu de ce qui a été fait.
-// Variables : $import, $lignes, $resume (nombre de lignes par résultat), $retour (page de la liste des imports).
+// views/import/rapport.php
+// rapport d'un import
+// avant la validation c'est la prévisualisation et rien n'est enregistré
 $statut = $import['statut'];
-$resultats = $statut === 'PREVISUALISE'
-    ? ['CREATION' => 'Sera ajoutée', 'MISE_A_JOUR' => 'Mettra à jour', 'IDENTIQUE' => 'Déjà à jour']
-    : ['CREATION' => 'Ajoutée', 'MISE_A_JOUR' => 'Mise à jour', 'IDENTIQUE' => 'Déjà à jour'];
+$prefixe = $statut === 'PREVISUALISE' ? 'import.rapport.prevu.' : 'import.rapport.fait.';
+$resultats = [
+    'CREATION' => t($prefixe . 'CREATION'),
+    'MISE_A_JOUR' => t($prefixe . 'MISE_A_JOUR'),
+    'IDENTIQUE' => t($prefixe . 'IDENTIQUE'),
+];
+// le bouton valider est grisé s'il n'y a rien à enregistrer
 $aEnregistrer = $resume['CREATION'] + $resume['MISE_A_JOUR'] + $resume['IDENTIQUE'];
 ?>
 <div class="titre-page">
-    <h1><?= $statut === 'PREVISUALISE' ? "Prévisualisation de l'import" : "Compte rendu de l'import" ?></h1>
-    <a href="<?= e(lien($retour)) ?>">Retour aux imports</a>
+    <h1><?= e(t($statut === 'PREVISUALISE' ? 'import.rapport.titre_previsualisation' : 'import.rapport.titre_compte_rendu')) ?></h1>
+    <a href="<?= e(lien($retour)) ?>"><?= e(t('import.rapport.retour')) ?></a>
 </div>
 
 <section class="carte" aria-labelledby="titre-import">
     <h2 id="titre-import"><?= e($import['nom_fichier']) ?></h2>
     <dl class="fiche">
-        <div><dt>Nature</dt><dd><?= e(NATURES_IMPORT[$import['nature']]) ?></dd></div>
+        <div><dt><?= e(t('import.rapport.nature')) ?></dt><dd><?= e(t('import.nature.' . $import['nature'])) ?></dd></div>
         <?php if ($import['pour_personnel_id'] !== null): ?>
-            <div><dt>Dossier concerné</dt><dd><?= e(trim($import['pour_prenom'] . ' ' . ($import['pour_nom_usage'] ?: $import['pour_nom']))) ?></dd></div>
+            <div><dt><?= e(t('import.rapport.dossier')) ?></dt><dd><?= e(trim($import['pour_prenom'] . ' ' . ($import['pour_nom_usage'] ?: $import['pour_nom']))) ?></dd></div>
         <?php endif; ?>
-        <div><dt>Importé par</dt><dd><?= e(nomComplet($import)) ?>, le <?= e(dateHeureFr($import['cree_le'])) ?></dd></div>
-        <div><dt>Statut</dt><dd><span class="badge badge-import-<?= e($statut) ?>"><?= e(STATUTS_IMPORT[$statut]) ?></span>
-            <?php if ($import['valide_le'] !== null): ?> le <?= e(dateHeureFr($import['valide_le'])) ?><?php endif; ?></dd></div>
+        <div><dt><?= e(t('import.historique.importe_par')) ?></dt><dd><?= e(t('import.rapport.par_le', ['%nom%' => nomComplet($import), '%date%' => dateHeureFr($import['cree_le'])])) ?></dd></div>
+        <div><dt><?= e(t('activite.colonne.statut')) ?></dt><dd><span class="badge badge-import-<?= e($statut) ?>"><?= e(t('import.statut.' . $statut)) ?></span>
+            <?php if ($import['valide_le'] !== null): ?> <?= e(t('import.rapport.le', ['%date%' => dateHeureFr($import['valide_le'])])) ?><?php endif; ?></dd></div>
         <?php if ($import['annule_le'] !== null): ?>
-            <div><dt>Annulé le</dt><dd><?= e(dateHeureFr($import['annule_le'])) ?></dd></div>
+            <div><dt><?= e(t('import.rapport.annule_le')) ?></dt><dd><?= e(dateHeureFr($import['annule_le'])) ?></dd></div>
         <?php endif; ?>
     </dl>
 
+    <?php // nombre de lignes par résultat ?>
     <ul class="resume-import">
-        <li><strong><?= $resume['total'] ?></strong> ligne(s) lue(s)</li>
-        <li><strong><?= $resume['CREATION'] ?></strong> <?= $statut === 'PREVISUALISE' ? 'à ajouter' : 'ajoutée(s)' ?></li>
-        <li><strong><?= $resume['MISE_A_JOUR'] ?></strong> <?= $statut === 'PREVISUALISE' ? 'à mettre à jour' : 'mise(s) à jour' ?></li>
-        <li><strong><?= $resume['IDENTIQUE'] ?></strong> déjà à jour</li>
-        <li class="resume-erreurs"><strong><?= $resume['bloquantes'] ?></strong> en erreur (ignorée(s))</li>
+        <li><strong><?= $resume['total'] ?></strong> <?= e(t('import.rapport.resume_total')) ?></li>
+        <li><strong><?= $resume['CREATION'] ?></strong> <?= e(t($statut === 'PREVISUALISE' ? 'import.rapport.a_ajouter' : 'import.rapport.ajoutees')) ?></li>
+        <li><strong><?= $resume['MISE_A_JOUR'] ?></strong> <?= e(t($statut === 'PREVISUALISE' ? 'import.rapport.a_mettre_a_jour' : 'import.rapport.mises_a_jour')) ?></li>
+        <li><strong><?= $resume['IDENTIQUE'] ?></strong> <?= e(t('import.rapport.deja_a_jour')) ?></li>
+        <li class="resume-erreurs"><strong><?= $resume['bloquantes'] ?></strong> <?= e(t('import.rapport.en_erreur')) ?></li>
         <?php if ($resume['avertissements'] > 0): ?>
-            <li class="resume-avertissements"><strong><?= $resume['avertissements'] ?></strong> avec un avertissement</li>
+            <li class="resume-avertissements"><strong><?= $resume['avertissements'] ?></strong> <?= e(t('import.rapport.avertissement')) ?></li>
         <?php endif; ?>
     </ul>
 
+    <?php // boutons selon le statut de l'import ?>
     <?php if ($statut === 'PREVISUALISE'): ?>
         <div class="message message-attention" role="status">
-            <p>Rien n'est encore enregistré. En validant, seules les lignes sans erreur sont enregistrées, en brouillon,
-                dans le dossier du personnel concerné. Les lignes en erreur (en rouge) sont ignorées.</p>
+            <p><?= e(t('import.rapport.attention')) ?></p>
         </div>
         <div class="actions-formulaire">
             <form method="post" action="<?= e(lien('import-valider')) ?>">
                 <?= champCsrf() ?>
                 <input type="hidden" name="id" value="<?= (int) $import['id'] ?>">
                 <button type="submit" class="bouton"<?= $aEnregistrer === 0 ? ' disabled' : '' ?>>
-                    Valider l'import (<?= $aEnregistrer ?> ligne(s))
+                    <?= e(t('import.rapport.valider', ['%n%' => $aEnregistrer])) ?>
                 </button>
             </form>
             <form method="post" action="<?= e(lien('import-abandonner')) ?>">
                 <?= champCsrf() ?>
                 <input type="hidden" name="id" value="<?= (int) $import['id'] ?>">
-                <button type="submit" class="bouton bouton-secondaire">Abandonner</button>
+                <button type="submit" class="bouton bouton-secondaire"><?= e(t('import.rapport.abandonner')) ?></button>
             </form>
         </div>
     <?php elseif ($statut === 'VALIDE'): ?>
         <form method="post" action="<?= e(lien('import-annuler')) ?>">
             <?= champCsrf() ?>
             <input type="hidden" name="id" value="<?= (int) $import['id'] ?>">
-            <button type="submit" class="bouton bouton-secondaire">Annuler cet import</button>
-            <p class="aide">Retire des dossiers les activités ajoutées par cet import et remet les anciennes valeurs
-                de celles qu'il a mises à jour. Impossible si la campagne de la période est close.</p>
+            <button type="submit" class="bouton bouton-secondaire"><?= e(t('import.rapport.annuler')) ?></button>
+            <p class="aide"><?= e(t('import.rapport.annuler_aide')) ?></p>
         </form>
     <?php else: ?>
-        <p>Cet import a été annulé : ses données ont été retirées des dossiers.</p>
+        <p><?= e(t('import.rapport.annule')) ?></p>
     <?php endif; ?>
 </section>
 
+<?php // en rouge les lignes bloquées et en orange les avertissements ?>
 <section class="carte" aria-labelledby="titre-lignes">
-    <h2 id="titre-lignes">Rapport ligne par ligne</h2>
-    <p class="aide">N° : numéro de la ligne (CSV) ou de la référence (BibTeX) dans le fichier.</p>
+    <h2 id="titre-lignes"><?= e(t('import.rapport.lignes_titre')) ?></h2>
+    <p class="aide"><?= e(t('import.rapport.lignes_aide')) ?></p>
     <div class="tableau-defilant">
         <table>
             <thead>
             <tr>
-                <th scope="col">N°</th>
-                <th scope="col">Personnel</th>
+                <th scope="col"><?= e(t('import.rapport.numero')) ?></th>
+                <th scope="col"><?= e(t('import.rapport.personnel')) ?></th>
                 <th scope="col">Type</th>
-                <th scope="col">Titre</th>
+                <th scope="col"><?= e(t('activite.colonne.titre')) ?></th>
                 <th scope="col">Date</th>
-                <th scope="col">Résultat</th>
-                <th scope="col">Anomalies</th>
+                <th scope="col"><?= e(t('import.rapport.resultat')) ?></th>
+                <th scope="col"><?= e(t('import.rapport.anomalies')) ?></th>
             </tr>
             </thead>
             <tbody>
@@ -95,7 +100,7 @@ $aEnregistrer = $resume['CREATION'] + $resume['MISE_A_JOUR'] + $resume['IDENTIQU
                         <?php if ($ligne['personnel_id'] !== null): ?>
                             <?= e(nomComplet($ligne)) ?>
                         <?php elseif ($ligne['identifiant'] !== null): ?>
-                            <?= e($ligne['identifiant']) ?> (inconnu)
+                            <?= e($ligne['identifiant']) ?> (<?= e(t('import.rapport.inconnu')) ?>)
                         <?php endif; ?>
                     </td>
                     <td><?= e($ligne['type_libelle']) ?></td>
@@ -103,11 +108,11 @@ $aEnregistrer = $resume['CREATION'] + $resume['MISE_A_JOUR'] + $resume['IDENTIQU
                     <td><?= e(dateFr($ligne['date_activite'])) ?></td>
                     <td>
                         <?php if ($ligne['bloquante']): ?>
-                            Ignorée
+                            <?= e(t('import.rapport.ignoree')) ?>
                         <?php elseif ($ligne['action'] !== null): ?>
                             <?= e($resultats[$ligne['action']]) ?>
                             <?php if ($ligne['activite_id'] !== null && $statut === 'VALIDE'): ?>
-                                (<a href="<?= e(lien('activite', ['id' => $ligne['activite_id']])) ?>">voir</a>)
+                                (<a href="<?= e(lien('activite', ['id' => $ligne['activite_id']])) ?>"><?= e(t('import.rapport.voir')) ?></a>)
                             <?php endif; ?>
                         <?php endif; ?>
                     </td>

@@ -1,8 +1,13 @@
+<?php
+// views/activite/detail.php
+// détail d'une activité avec ses co-participants
+?>
 <div class="titre-page">
     <h1><?= e($activite['titre']) ?></h1>
     <a class="bouton bouton-secondaire" href="<?= e(lien('activites')) ?>"><?= e(t('activite.detail.retour')) ?></a>
 </div>
 
+<?php // message si la période est gelée ?>
 <?php if (!empty($messageGel)): ?>
     <div class="message message-erreur" role="status"><?= e($messageGel) ?></div>
 <?php endif; ?>
@@ -20,14 +25,15 @@
         <h2><?= e(t('activite.detail.description')) ?></h2>
         <p class="texte-libre"><?= e($activite['description']) ?></p>
     <?php endif; ?>
-    <?php // US-12 : une donnée importée dans son dossier peut être contrôlée et complétée tant qu'elle est en brouillon. ?>
+    <?php // une activité importée en brouillon peut encore être complétée ?>
     <?php if (!empty($activite['cle_import']) && $activite['statut'] === 'brouillon'
         && (int) $activite['personnel_id'] === (int) moi()['id'] && peutAcceder('import-completer')): ?>
-        <p class="aide">Cette activité vient d'un import.
-            <a href="<?= e(lien('import-completer', ['id' => $activite['id']])) ?>">La compléter</a></p>
+        <p class="aide"><?= e(t('activite.detail.vient_import')) ?>
+            <a href="<?= e(lien('import-completer', ['id' => $activite['id']])) ?>"><?= e(t('activite.detail.completer')) ?></a></p>
     <?php endif; ?>
 </section>
 
+<?php // tableau des co-participants ?>
 <?php if ($activite['est_collective']): ?>
     <section class="carte">
         <h2><?= e(t('activite.detail.co_participants')) ?></h2>
@@ -52,6 +58,7 @@
                             <td><span class="badge badge-<?= e($participant['statut']) ?>"><?= e(isset(STATUTS_PARTICIPATION[$participant['statut']]) ? t('activite.participation.' . strtolower($participant['statut'])) : $participant['statut']) ?></span></td>
                             <?php if ($peutModifierParticipants): ?>
                                 <td>
+                                    <?php // on retire seulement quelqu'un qui n'a pas confirmé ?>
                                     <?php if ($participant['statut'] !== 'CONFIRME'): ?>
                                         <form method="post" action="<?= e(lien('participant-retirer')) ?>">
                                             <?= champCsrf() ?>
@@ -69,6 +76,7 @@
             </div>
         <?php endif; ?>
 
+        <?php // ajout d'un co-participant pour le déclarant ?>
         <?php if ($peutModifierParticipants): ?>
             <h3><?= e(t('activite.detail.ajouter_participant')) ?></h3>
             <form class="ligne-participant" method="post" action="<?= e(lien('participant-ajouter')) ?>">
@@ -99,7 +107,7 @@
 <?php endif; ?>
 
 <?php if (!empty($fusion)): ?>
-    <?php // US-08 : j'ai fusionné ma déclaration avec cette activité ; je peux annuler, sauf si une période est gelée. ?>
+    <?php // j'ai fusionné ma déclaration ici et je peux annuler ?>
     <section class="carte" aria-labelledby="titre-fusion">
         <h2 id="titre-fusion"><?= e(t('activite.fusion.titre')) ?></h2>
         <p><?= e(t('activite.fusion.resume', [

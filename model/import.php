@@ -1,29 +1,22 @@
 <?php
 // model/import.php
-// US-12 : import des publications (fichier BibTeX ou interrogation de HAL) et des données d'enseignement
-// de l'établissement (fichier CSV).
-//
-// Le cycle est le même pour les deux imports :
-// 1. prévisualisation : le fichier est lu, chaque ligne est contrôlée et rangée dans import_ligne avec son
-//    rapport d'anomalies (format, personnel inexistant, doublon, période gelée). Aucune activité n'est créée ;
-// 2. validation : seules les lignes sans erreur bloquante deviennent des activités du bon personnel, en brouillon
-//    pour qu'il puisse les contrôler, les compléter puis les soumettre. Une donnée déjà importée (même clé dans
-//    activite.cle_import) est mise à jour : un ré-import ne crée jamais de doublon ;
-// 3. annulation : les activités créées sont supprimées et celles mises à jour retrouvent leurs anciennes valeurs,
-//    sauf si la période d'une campagne close est concernée (gel, US-14).
-//
-// La lecture des fichiers (BibTeX, CSV) et des identifiants est dans model/lecture_import.php : elle ne touche
-// pas à la base. Ici, on contrôle et on enregistre en base.
+// import des publications et des enseignements
+// 1 prévisualisation où on vérifie chaque ligne sans rien créer
+// 2 validation où les lignes sans erreur deviennent des brouillons
+// 3 annulation où on remet tout comme avant
+// la lecture des fichiers est dans lecture_import.php
 
 require_once __DIR__ . '/journal.php';
 require_once __DIR__ . '/gel.php';
 require_once __DIR__ . '/lecture_import.php';
 
+// natures et statuts d'un import
 const NATURES_IMPORT = ['PUBLICATION' => 'Publications', 'ENSEIGNEMENT' => 'Enseignement'];
 const STATUTS_IMPORT = ['PREVISUALISE' => 'À valider', 'VALIDE' => 'Validé', 'ANNULE' => 'Annulé'];
 
-// ---------- Identifiants de chercheur (ORCID, IdHAL, IdRef) ----------
+// identifiants de chercheur
 
+// identifiants d'un profil
 function identifiantsChercheur(PDO $pdo, int $personnelId): array
 {
     $requete = $pdo->prepare('SELECT orcid, idhal, idref FROM personnel WHERE id = :id');
@@ -31,10 +24,8 @@ function identifiantsChercheur(PDO $pdo, int $personnelId): array
     return $requete->fetch() ?: ['orcid' => null, 'idhal' => null, 'idref' => null];
 }
 
-/**
- * Contrôle les identifiants saisis. Renvoie ['valeurs' => identifiants écrits au bon format (null si vide),
- * 'erreurs' => messages par champ]. Un identifiant ne peut appartenir qu'à un seul profil.
- */
+// vérifie les identifiants saisis
+// un identifiant ne peut être qu'à une seule personne
 function validerIdentifiantsChercheur(PDO $pdo, array $saisis, int $personnelId): array
 {
     $valeurs = [];
@@ -45,13 +36,14 @@ function validerIdentifiantsChercheur(PDO $pdo, array $saisis, int $personnelId)
         if ($saisi === '') {
             continue;
         }
+        // mauvais format donc on donne un exemple
         $valeur = normaliserIdentifiant($nom, $saisi);
         if ($valeur === null) {
             $exemples = ['orcid' => '0000-0002-1825-0097', 'idhal' => 'jean-dupont', 'idref' => '03181589X'];
             $erreurs[$nom] = t('import.erreur_identifiant_invalide', ['%libelle%' => $libelle, '%saisi%' => $saisi, '%exemple%' => $exemples[$nom]]);
             continue;
         }
-        // $nom vient de la liste IDENTIFIANTS_CHERCHEUR : on peut l'écrire dans la requête.
+        // $nom vient de notre liste donc on peut le mettre dans la requête
         $requete = $pdo->prepare("SELECT prenom, nom, nom_usage FROM personnel WHERE $nom = :valeur AND id <> :id");
         $requete->execute(['valeur' => $valeur, 'id' => $personnelId]);
         $autre = $requete->fetch();
@@ -64,6 +56,7 @@ function validerIdentifiantsChercheur(PDO $pdo, array $saisis, int $personnelId)
     return ['valeurs' => $valeurs, 'erreurs' => $erreurs];
 }
 
+// enregistre les identifiants d'un profil
 function enregistrerIdentifiantsChercheur(PDO $pdo, int $personnelId, array $valeurs): void
 {
     $avant = ligneJournal($pdo, 'personnel', ['id' => $personnelId]);
@@ -76,10 +69,7 @@ function enregistrerIdentifiantsChercheur(PDO $pdo, int $personnelId, array $val
     journaliserChangement($pdo, 'personnel', ['id' => $personnelId], $avant);
 }
 
-/**
- * Personnel désigné par un identifiant : ORCID, IdRef, IdHAL ou identifiant du laboratoire
- * (colonne identifiant_scientifique). Renvoie null si aucun profil ne le porte.
- */
+// personne qui a cet identifiant ou null
 function personnelParIdentifiant(PDO $pdo, string $valeur): ?array
 {
     $colonnes = 'SELECT id, prenom, nom, nom_usage, est_actif FROM personnel WHERE ';
@@ -102,8 +92,9 @@ function personnelParIdentifiant(PDO $pdo, string $valeur): ?array
     return $personnel ?: null;
 }
 
-// ---------- Prévisualisation : contrôles en base et rapport d'anomalies ----------
+// prévisualisation
 
+// id d'un type par son code ou null
 function idTypeActivite(PDO $pdo, string $code): ?int
 {
     $requete = $pdo->prepare('SELECT id FROM type_activite WHERE code = :code');
@@ -113,6 +104,7 @@ function idTypeActivite(PDO $pdo, string $code): ?int
     return $id === false ? null : (int) $id;
 }
 
+// crée un nouvel import
 function creerImport(PDO $pdo, string $nature, string $nomFichier, int $importePar, ?int $pourPersonnel): int
 {
     $requete = $pdo->prepare(
@@ -128,7 +120,7 @@ function creerImport(PDO $pdo, string $nature, string $nomFichier, int $importeP
     return $id;
 }
 
-/** Activité déjà créée par un import précédent pour cette personne et cette clé, ou null. */
+// activité déjà importée avant pour cette clé ou null
 function activiteDejaImportee(PDO $pdo, int $personnelId, string $cle): ?array
 {
     $requete = $pdo->prepare(
@@ -141,6 +133,7 @@ function activiteDejaImportee(PDO $pdo, int $personnelId, string $cle): ?array
     return $activite ?: null;
 }
 
+// vrai si rien n'a changé
 function memesValeurs(array $activite, array $ligne, ?int $typeId): bool
 {
     return $activite['titre'] === $ligne['titre']
@@ -149,10 +142,7 @@ function memesValeurs(array $activite, array $ligne, ?int $typeId): bool
         && (int) $activite['type_activite_id'] === (int) $typeId;
 }
 
-/**
- * Publications déjà présentes dans le dossier de la personne (saisies à la main ou importées),
- * rangées par titre comparable : sert à repérer les doublons.
- */
+// publications déjà dans le dossier pour repérer les doublons
 function publicationsDuDossier(PDO $pdo, int $personnelId): array
 {
     $requete = $pdo->prepare(
@@ -168,24 +158,23 @@ function publicationsDuDossier(PDO $pdo, int $personnelId): array
     return $publications;
 }
 
-/**
- * Contrôles qui demandent la base (période gelée, donnée déjà importée), puis enregistrement de la ligne
- * dans import_ligne avec ce qui est prévu : CREATION, MISE_A_JOUR ou IDENTIQUE. Aucune activité n'est touchée.
- */
+// vérifie une ligne avec la base puis l'enregistre dans le rapport
 function enregistrerLigneImport(PDO $pdo, int $importId, array $ligne): void
 {
     $typeId = $ligne['type_code'] !== null ? idTypeActivite($pdo, $ligne['type_code']) : null;
     $action = null;
+    // sans clé on ne peut pas savoir si ça existe déjà donc on bloque
     if (!$ligne['bloquante'] && $ligne['cle'] === null) {
-        $ligne = signalerAnomalie($ligne, 'Impossible de reconnaître cette donnée : titre ou date manquant.', true);
+        $ligne = signalerAnomalie($ligne, t('import.anomalie.non_reconnue'), true);
     }
     if (!$ligne['bloquante']) {
         $existante = activiteDejaImportee($pdo, $ligne['personnel_id'], $ligne['cle']);
-        // La période d'une campagne close est gelée (US-14) : rien ne peut y être ajouté ni modifié.
+        // période gelée donc on ne touche à rien
         $campagne = campagneGelantLaPeriode($pdo, $ligne['date_activite'], $ligne['personnel_id']);
         if ($campagne === null && $existante !== null) {
             $campagne = campagneGelantLaPeriode($pdo, $existante['date_activite'], $ligne['personnel_id']);
         }
+        // on décide ce qui sera fait à la validation
         if ($campagne !== null) {
             $ligne = signalerAnomalie($ligne, messagePeriodeGelee($campagne), true);
         } elseif ($existante === null) {
@@ -219,19 +208,15 @@ function enregistrerLigneImport(PDO $pdo, int $importId, array $ligne): void
     ]);
 }
 
-/** Signale une ligne au-delà du nombre maximal de lignes lues : le reste du fichier n'est pas importé. */
+// fichier trop long donc le reste n'est pas importé
 function signalerFichierTropLong(PDO $pdo, int $importId, int $numero, int $total): void
 {
-    $ligne = signalerAnomalie(nouvelleLigneImport($numero),
-        'Fichier trop long : seules les ' . LIGNES_MAX_IMPORT . " premières lignes sont lues ($total au total). "
-        . 'Découpez le fichier et importez la suite séparément.', true);
+    $message = t('import.anomalie.trop_long', ['%max%' => LIGNES_MAX_IMPORT, '%total%' => $total]);
+    $ligne = signalerAnomalie(nouvelleLigneImport($numero), $message, true);
     enregistrerLigneImport($pdo, $importId, $ligne);
 }
 
-/**
- * Prévisualisation d'un import de publications pour une personne : chaque référence BibTeX est contrôlée et
- * rangée dans import_ligne avec ses anomalies. Rien n'est ajouté au dossier. Renvoie l'identifiant de l'import.
- */
+// prévisualisation d'un import de publications
 function previsualiserPublications(PDO $pdo, string $texte, string $nomFichier, int $importePar, int $pourPersonnel): int
 {
     $references = lireBibtex($texte);
@@ -244,31 +229,27 @@ function previsualiserPublications(PDO $pdo, string $texte, string $nomFichier, 
         $ligne = ligneDepuisReference($reference);
         $ligne['personnel_id'] = $pourPersonnel;
 
-        // Si la référence porte un identifiant de chercheur, il doit être celui de la personne.
+        // l'identifiant de la référence doit être celui de la personne
         if ($ligne['identifiant'] !== null) {
             $personnel = personnelParIdentifiant($pdo, $ligne['identifiant']);
             if ($personnel === null) {
-                $ligne = signalerAnomalie($ligne, 'Personnel inexistant : aucun profil ne porte l\'identifiant « '
-                    . $ligne['identifiant'] . ' ».', true);
+                $ligne = signalerAnomalie($ligne, t('import.anomalie.personnel_inexistant', ['%identifiant%' => $ligne['identifiant']]), true);
                 $ligne['personnel_id'] = null;
             } elseif ((int) $personnel['id'] !== $pourPersonnel) {
-                $ligne = signalerAnomalie($ligne, 'Cette référence porte l\'identifiant de ' . nomComplet($personnel)
-                    . ' : on ne peut importer que ses propres publications.', true);
+                $ligne = signalerAnomalie($ligne, t('import.anomalie.autre_personne', ['%nom%' => nomComplet($personnel)]), true);
                 $ligne['personnel_id'] = (int) $personnel['id'];
             }
         }
 
-        // Doublons : deux fois la même publication dans le fichier, ou une publication déjà dans le dossier
-        // (saisie à la main, ou importée avec une autre clé) qui porte le même titre.
+        // doublon dans le fichier ou déjà dans le dossier
         if ($ligne['cle'] !== null && isset($vues[$ligne['cle']])) {
-            $ligne = signalerAnomalie($ligne, 'Doublon : même publication que la référence n° ' . $vues[$ligne['cle']] . ' du fichier.', true);
+            $ligne = signalerAnomalie($ligne, t('import.anomalie.doublon_fichier', ['%numero%' => $vues[$ligne['cle']]]), true);
         } elseif ($ligne['cle'] !== null) {
             $vues[$ligne['cle']] = $ligne['numero'];
         }
         $deja = $publications[texteComparable($ligne['titre'])] ?? null;
         if (!$ligne['bloquante'] && $deja !== null && $deja['cle_import'] !== $ligne['cle']) {
-            $ligne = signalerAnomalie($ligne, 'Doublon : cette publication est déjà dans votre dossier (activité n° '
-                . $deja['id'] . ').', true);
+            $ligne = signalerAnomalie($ligne, t('import.anomalie.doublon_dossier', ['%id%' => $deja['id']]), true);
         }
         enregistrerLigneImport($pdo, $importId, $ligne);
     }
@@ -279,10 +260,7 @@ function previsualiserPublications(PDO $pdo, string $texte, string $nomFichier, 
     return $importId;
 }
 
-/**
- * Prévisualisation d'un import des données d'enseignement de l'établissement : chaque ligne est rattachée
- * au personnel désigné par son identifiant. Une ligne d'un personnel inexistant est signalée et sera ignorée.
- */
+// prévisualisation d'un import d'enseignements
 function previsualiserEnseignement(PDO $pdo, string $texte, string $nomFichier, int $importePar): int
 {
     $lignes = lireCsv($texte);
@@ -294,22 +272,23 @@ function previsualiserEnseignement(PDO $pdo, string $texte, string $nomFichier, 
     $importId = creerImport($pdo, 'ENSEIGNEMENT', $nomFichier, $importePar, null);
     foreach (array_slice($donnees, 0, LIGNES_MAX_IMPORT) as $lue) {
         $ligne = ligneDepuisEnseignement($lue['numero'], $entetes, $lue['valeurs']);
+        // la personne doit exister et être active
         if ($ligne['identifiant'] !== null) {
             $personnel = personnelParIdentifiant($pdo, $ligne['identifiant']);
             if ($personnel === null) {
-                $ligne = signalerAnomalie($ligne, 'Personnel inexistant : aucun profil ne porte l\'identifiant « '
-                    . $ligne['identifiant'] . ' ». La ligne sera ignorée.', true);
+                $ligne = signalerAnomalie($ligne, t('import.anomalie.personnel_inexistant_ligne', ['%identifiant%' => $ligne['identifiant']]), true);
             } else {
                 $ligne['personnel_id'] = (int) $personnel['id'];
                 if (!$personnel['est_actif']) {
-                    $ligne = signalerAnomalie($ligne, 'Le profil de ' . nomComplet($personnel) . ' est désactivé.', true);
+                    $ligne = signalerAnomalie($ligne, t('import.anomalie.profil_desactive', ['%nom%' => nomComplet($personnel)]), true);
                 }
             }
         }
+        // même enseignement deux fois dans le fichier
         if ($ligne['personnel_id'] !== null && $ligne['cle'] !== null) {
             $cle = $ligne['personnel_id'] . ' ' . $ligne['cle'];
             if (isset($vues[$cle])) {
-                $ligne = signalerAnomalie($ligne, 'Doublon : même enseignement que la ligne ' . $vues[$cle] . ' du fichier.', true);
+                $ligne = signalerAnomalie($ligne, t('import.anomalie.doublon_enseignement', ['%ligne%' => $vues[$cle]]), true);
             } else {
                 $vues[$cle] = $ligne['numero'];
             }
@@ -323,20 +302,20 @@ function previsualiserEnseignement(PDO $pdo, string $texte, string $nomFichier, 
     return $importId;
 }
 
-// ---------- HAL ----------
+// HAL
 
-/** Texte BibTeX renvoyé par HAL, ou null si HAL n'a pas répondu (serveur sans accès à Internet, HAL en panne...). */
+// texte BibTeX de HAL ou null si HAL ne répond pas
 function telechargerDepuisHal(string $adresse): ?string
 {
     $contexte = stream_context_create(['http' => ['timeout' => 20, 'ignore_errors' => false]]);
-    // Le @ évite un avertissement PHP affiché dans la page : l'échec est signalé à l'utilisateur par le contrôleur.
+    // le @ cache l'avertissement PHP et le contrôleur prévient la personne
     $texte = @file_get_contents($adresse, false, $contexte);
     return $texte === false ? null : texteEnUtf8($texte);
 }
 
-// ---------- Validation et annulation ----------
+// validation et annulation
 
-/** Une ligne qui ne peut plus être enregistrée au moment de la validation : son anomalie est ajoutée au rapport. */
+// bloque une ligne au moment de la validation
 function marquerLigneBloquee(PDO $pdo, array $ligne, string $message): void
 {
     $anomalie = $ligne['anomalie'] !== null ? $ligne['anomalie'] . "\n" . $message : $message;
@@ -344,12 +323,10 @@ function marquerLigneBloquee(PDO $pdo, array $ligne, string $message): void
     $requete->execute(['anomalie' => $anomalie, 'id' => $ligne['id']]);
 }
 
-/**
- * Enregistre une ligne validée : crée l'activité (en brouillon) ou met à jour celle d'un import précédent.
- * Renvoie ce qui a été fait (CREATION, MISE_A_JOUR, IDENTIQUE), ou null si la période est gelée entre-temps.
- */
+// enregistre une ligne validée
 function enregistrerActiviteImportee(PDO $pdo, array $ligne): ?string
 {
+    // la période a pu être gelée entre temps donc on revérifie
     $personnelId = (int) $ligne['personnel_id'];
     $existante = activiteDejaImportee($pdo, $personnelId, $ligne['cle']);
     $campagne = campagneGelantLaPeriode($pdo, $ligne['date_activite'], $personnelId);
@@ -357,10 +334,11 @@ function enregistrerActiviteImportee(PDO $pdo, array $ligne): ?string
         $campagne = campagneGelantLaPeriode($pdo, $existante['date_activite'], $personnelId);
     }
     if ($campagne !== null) {
-        marquerLigneBloquee($pdo, $ligne, 'Non enregistrée : ' . messagePeriodeGelee($campagne));
+        marquerLigneBloquee($pdo, $ligne, t('import.anomalie.non_enregistree', ['%message%' => messagePeriodeGelee($campagne)]));
         return null;
     }
 
+    // pas encore importée donc on crée un brouillon
     if ($existante === null) {
         $requete = $pdo->prepare(
             "INSERT INTO activite (personnel_id, titre, description, date_activite, est_collective, statut,
@@ -382,6 +360,7 @@ function enregistrerActiviteImportee(PDO $pdo, array $ligne): ?string
         $activiteId = (int) $existante['id'];
         $action = 'IDENTIQUE';
     } else {
+        // déjà importée avec d'autres valeurs donc on met à jour
         $activiteId = (int) $existante['id'];
         $avant = ligneJournal($pdo, 'activite', ['id' => $activiteId]);
         $requete = $pdo->prepare(
@@ -397,7 +376,7 @@ function enregistrerActiviteImportee(PDO $pdo, array $ligne): ?string
         $action = 'MISE_A_JOUR';
     }
 
-    // Les anciennes valeurs ne sont gardées que pour une mise à jour : l'annulation les remettra.
+    // on garde les anciennes valeurs pour pouvoir annuler
     $requete = $pdo->prepare(
         'UPDATE import_ligne SET action = :action, activite_id = :activite,
                 ancien_titre = :titre, ancienne_description = :description, ancienne_date = :date,
@@ -417,7 +396,7 @@ function enregistrerActiviteImportee(PDO $pdo, array $ligne): ?string
     return $action;
 }
 
-/** Alerte chaque personnel dont le dossier a reçu des enseignements importés, pour qu'il les contrôle. */
+// alerte aux personnes qui ont reçu des enseignements
 function prevenirPersonnelsConcernes(PDO $pdo, array $nombreParPersonnel, string $nomFichier): void
 {
     $requete = $pdo->prepare(
@@ -434,16 +413,12 @@ function prevenirPersonnelsConcernes(PDO $pdo, array $nombreParPersonnel, string
     }
 }
 
-/**
- * Valide un import prévisualisé : les lignes sans erreur bloquante sont enregistrées, tout ou rien.
- * Renvoie le compte rendu ['CREATION' => n, 'MISE_A_JOUR' => n, 'IDENTIQUE' => n, 'ignorees' => n],
- * ou null si l'import n'est pas (ou plus) en attente de validation.
- */
+// valide un import en entier ou pas du tout
 function validerImport(PDO $pdo, int $importId): ?array
 {
     $pdo->beginTransaction();
     $avant = ligneJournal($pdo, 'import_fichier', ['id' => $importId]);
-    // La condition sur le statut empêche de valider deux fois le même import (double clic, deux onglets).
+    // empêche de valider deux fois le même import
     $requete = $pdo->prepare(
         "UPDATE import_fichier SET statut = 'VALIDE', valide_le = NOW() WHERE id = :id AND statut = 'PREVISUALISE'"
     );
@@ -470,6 +445,7 @@ function validerImport(PDO $pdo, int $importId): ?array
         }
     }
 
+    // pour l'enseignement on prévient les personnes
     $import = ligneJournal($pdo, 'import_fichier', ['id' => $importId]);
     if ($import['nature'] === 'ENSEIGNEMENT') {
         prevenirPersonnelsConcernes($pdo, $nombreParPersonnel, $import['nom_fichier']);
@@ -479,7 +455,7 @@ function validerImport(PDO $pdo, int $importId): ?array
     return $compteRendu;
 }
 
-/** Lignes d'un import validé qui ont créé ou modifié une activité encore présente. */
+// lignes d'un import à annuler
 function lignesAAnnuler(PDO $pdo, int $importId): array
 {
     $requete = $pdo->prepare(
@@ -493,7 +469,7 @@ function lignesAAnnuler(PDO $pdo, int $importId): array
     return $requete->fetchAll();
 }
 
-/** Import validé plus tard et toujours en place qui a mis à jour (ou retrouvé) une activité de cet import, ou null. */
+// import plus récent sur les mêmes données ou null
 function importPlusRecentSurLesMemesDonnees(PDO $pdo, int $importId): ?array
 {
     $requete = $pdo->prepare(
@@ -512,11 +488,7 @@ function importPlusRecentSurLesMemesDonnees(PDO $pdo, int $importId): ?array
     return $import ?: null;
 }
 
-/**
- * Annule un import validé : les activités qu'il a créées sont supprimées, celles qu'il a mises à jour
- * retrouvent leurs anciennes valeurs. Refusé en entier si l'une de ces données est dans la période d'une
- * campagne close (gelée). Renvoie un message d'erreur, ou null si l'annulation est faite.
- */
+// annule un import validé
 function annulerImport(PDO $pdo, int $importId): ?string
 {
     $avant = ligneJournal($pdo, 'import_fichier', ['id' => $importId]);
@@ -525,9 +497,8 @@ function annulerImport(PDO $pdo, int $importId): ?string
     }
     $lignes = lignesAAnnuler($pdo, $importId);
 
-    // On vérifie tout avant de toucher à quoi que ce soit : l'annulation se fait en entier, ou pas du tout.
-    // Les imports s'annulent du plus récent au plus ancien : si un import validé après celui-ci a repris les
-    // mêmes activités, il faut l'annuler d'abord (sinon son compte rendu parlerait d'activités disparues).
+    // on vérifie tout avant de toucher à quoi que ce soit
+    // on annule du plus récent au plus ancien
     $plusRecent = importPlusRecentSurLesMemesDonnees($pdo, $importId);
     if ($plusRecent !== null) {
         return t('import.annulation_import_plus_recent', [
@@ -535,6 +506,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
             '%date%' => dateHeureFr($plusRecent['valide_le']),
         ]);
     }
+    // aucune date dans une période gelée
     foreach ($lignes as $ligne) {
         $dates = [$ligne['date_actuelle']];
         if ($ligne['action'] === 'MISE_A_JOUR' && $ligne['ancienne_date'] !== null) {
@@ -554,7 +526,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
     }
 
     $pdo->beginTransaction();
-    // La condition sur le statut empêche d'annuler deux fois le même import.
+    // empêche d'annuler deux fois
     $requete = $pdo->prepare(
         "UPDATE import_fichier SET statut = 'ANNULE', annule_le = NOW() WHERE id = :id AND statut = 'VALIDE'"
     );
@@ -563,6 +535,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
         $pdo->rollBack();
         return t('import.annulation_deja_annule');
     }
+    // on supprime ce qui a été créé et on remet les anciennes valeurs
     foreach ($lignes as $ligne) {
         $activiteId = (int) $ligne['activite_id'];
         $avantActivite = ligneJournal($pdo, 'activite', ['id' => $activiteId]);
@@ -587,7 +560,7 @@ function annulerImport(PDO $pdo, int $importId): ?string
     return null;
 }
 
-/** Abandonne un import encore en prévisualisation : il est supprimé avec son rapport (rien n'avait été enregistré). */
+// abandonne un import en prévisualisation
 function abandonnerImport(PDO $pdo, int $importId): bool
 {
     $avant = ligneJournal($pdo, 'import_fichier', ['id' => $importId]);
@@ -600,9 +573,9 @@ function abandonnerImport(PDO $pdo, int $importId): bool
     return true;
 }
 
-// ---------- Consultation ----------
+// consultation
 
-/** Un import, avec le nom de la personne qui l'a fait et de celle dont il concerne les publications. */
+// un import avec le nom des personnes
 function trouverImport(PDO $pdo, int $id): ?array
 {
     $requete = $pdo->prepare(
@@ -617,6 +590,7 @@ function trouverImport(PDO $pdo, int $id): ?array
     return $requete->fetch() ?: null;
 }
 
+// lignes d'un import dans l'ordre du fichier
 function lignesImport(PDO $pdo, int $importId): array
 {
     $requete = $pdo->prepare(
@@ -631,7 +605,7 @@ function lignesImport(PDO $pdo, int $importId): array
     return $requete->fetchAll();
 }
 
-/** Nombre de lignes par résultat, pour l'en-tête du rapport. */
+// nombre de lignes par résultat
 function resumeImport(array $lignes): array
 {
     $resume = ['total' => count($lignes), 'bloquantes' => 0, 'avertissements' => 0,
@@ -651,13 +625,12 @@ function resumeImport(array $lignes): array
     return $resume;
 }
 
-/** Colonnes communes des listes d'imports : nombre de lignes et de lignes en erreur. */
 const COLONNES_LISTE_IMPORTS = 'i.id, i.nature, i.nom_fichier, i.statut, i.cree_le, i.valide_le, i.annule_le,
         p.prenom, p.nom, p.nom_usage,
         (SELECT COUNT(*) FROM import_ligne l WHERE l.import_id = i.id) AS nb_lignes,
         (SELECT COUNT(*) FROM import_ligne l WHERE l.import_id = i.id AND l.bloquante) AS nb_erreurs';
 
-/** Imports des publications d'une personne, du plus récent au plus ancien. */
+// imports de publications d'une personne
 function importsPublicationsDe(PDO $pdo, int $personnelId): array
 {
     $requete = $pdo->prepare(
@@ -670,6 +643,7 @@ function importsPublicationsDe(PDO $pdo, int $personnelId): array
     return $requete->fetchAll();
 }
 
+// tous les imports d'enseignement
 function importsEnseignement(PDO $pdo): array
 {
     return $pdo->query(
@@ -680,7 +654,7 @@ function importsEnseignement(PDO $pdo): array
     )->fetchAll();
 }
 
-/** Activités du dossier de la personne créées par un import (publications et enseignements). */
+// activités du dossier qui viennent d'un import
 function activitesImportees(PDO $pdo, int $personnelId): array
 {
     $requete = $pdo->prepare(
@@ -694,9 +668,9 @@ function activitesImportees(PDO $pdo, int $personnelId): array
     return $requete->fetchAll();
 }
 
-// ---------- Contrôle et complément par la personne ----------
+// relecture par la personne
 
-/** Activité importée que la personne peut encore compléter : la sienne, et toujours en brouillon. */
+// activité importée encore en brouillon que la personne peut compléter
 function activiteImporteeACompleter(PDO $pdo, int $activiteId, int $personnelId): ?array
 {
     $requete = $pdo->prepare(
@@ -708,7 +682,7 @@ function activiteImporteeACompleter(PDO $pdo, int $activiteId, int $personnelId)
     return $requete->fetch() ?: null;
 }
 
-/** Enregistre les corrections de la personne sur une activité importée (refusé si la période est gelée). */
+// enregistre les corrections de la personne
 function completerActiviteImportee(PDO $pdo, array $activite, string $titre, string $date, ?string $description): void
 {
     $personnelId = (int) $activite['personnel_id'];

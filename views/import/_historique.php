@@ -1,17 +1,18 @@
 <?php
-// US-12 : tableau des imports (page « Mes imports » et page « Import enseignement »). Variable : $imports.
+// views/import/_historique.php
+// tableau des imports déjà faits
 ?>
 <div class="tableau-defilant">
     <table>
         <thead>
         <tr>
             <th scope="col">Date</th>
-            <th scope="col">Fichier ou source</th>
-            <th scope="col">Importé par</th>
-            <th scope="col" class="colonne-centree">Lignes</th>
-            <th scope="col" class="colonne-centree">En erreur</th>
-            <th scope="col">Statut</th>
-            <th scope="col"><span class="visuellement-cache">Rapport</span></th>
+            <th scope="col"><?= e(t('import.historique.fichier')) ?></th>
+            <th scope="col"><?= e(t('import.historique.importe_par')) ?></th>
+            <th scope="col" class="colonne-centree"><?= e(t('import.historique.lignes')) ?></th>
+            <th scope="col" class="colonne-centree"><?= e(t('import.historique.en_erreur')) ?></th>
+            <th scope="col"><?= e(t('activite.colonne.statut')) ?></th>
+            <th scope="col"><span class="visuellement-cache"><?= e(t('import.historique.rapport')) ?></span></th>
         </tr>
         </thead>
         <tbody>
@@ -22,8 +23,8 @@
                 <td><?= e(nomComplet($ligneImport)) ?></td>
                 <td class="colonne-centree"><?= (int) $ligneImport['nb_lignes'] ?></td>
                 <td class="colonne-centree"><?= (int) $ligneImport['nb_erreurs'] ?></td>
-                <td><span class="badge badge-import-<?= e($ligneImport['statut']) ?>"><?= e(STATUTS_IMPORT[$ligneImport['statut']]) ?></span></td>
-                <td><a href="<?= e(lien('import', ['id' => $ligneImport['id']])) ?>">Voir le rapport</a></td>
+                <td><span class="badge badge-import-<?= e($ligneImport['statut']) ?>"><?= e(t('import.statut.' . $ligneImport['statut'])) ?></span></td>
+                <td><a href="<?= e(lien('import', ['id' => $ligneImport['id']])) ?>"><?= e(t('import.historique.voir_rapport')) ?></a></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
