@@ -1,31 +1,30 @@
 <?php
 // config/traduction.php
-// Traduction de l'interface avec symfony/translation (domaine « message »).
-// Les textes sont dans Traduction/message.fr.yaml et Traduction/message.en.yaml.
-// La langue choisie est gardée en session ; le français est la langue par défaut.
+// traduction avec symfony translation
+// les textes sont dans les fichiers yaml du dossier Traduction
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use Symfony\Component\Translation\Loader\YamlFileLoader;
 use Symfony\Component\Translation\Translator;
 
-/** Langues proposées par le bouton de changement de langue. */
+// langues du bouton
 const LANGUES = ['fr' => 'Français', 'en' => 'English'];
 
-/** Langue de la page en cours : 'fr' ou 'en'. */
+// langue de la page fr ou en
 function langueCourante(): string
 {
     $langue = $_SESSION['langue'] ?? 'fr';
     return isset(LANGUES[$langue]) ? $langue : 'fr';
 }
 
-/** Traducteur partagé, chargé une seule fois par requête. */
+// le traducteur est créé une seule fois
 function traducteur(): Translator
 {
     static $traducteur = null;
     if ($traducteur === null) {
         $traducteur = new Translator(langueCourante());
-        // Une clé absente en anglais s'affiche en français plutôt que sous forme de clé.
+        // si une clé manque en anglais on prend le français
         $traducteur->setFallbackLocales(['fr']);
         $traducteur->addLoader('yaml', new YamlFileLoader());
         foreach (array_keys(LANGUES) as $langue) {
@@ -38,10 +37,7 @@ function traducteur(): Translator
     return $traducteur;
 }
 
-/**
- * Texte traduit. Exemple : t('activite.liste.titre'). Les valeurs sont données avec %nom% :
- * t('activite.supprimee', ['%titre%' => $titre]).
- */
+// renvoie le texte traduit d'une clé
 function t(string $cle, array $parametres = []): string
 {
     return traducteur()->trans($cle, $parametres, 'message', langueCourante());

@@ -1,31 +1,32 @@
 <?php
 // config/helpers.php
-// Petites fonctions utilisées par toute l'application.
+// petites fonctions utilisées partout
 
-// Traduction de l'interface : t('section.cle').
+// pour la fonction t des traductions
 require_once __DIR__ . '/traduction.php';
 
-// ---------- Affichage et navigation ----------
+// affichage et pages
 
-/** Échappe un texte avant de l'afficher dans le HTML (protection XSS). */
+// protège un texte contre les failles XSS
 function e($texte): string
 {
     return htmlspecialchars((string) ($texte ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
-/** Construit l'URL d'une page. Exemple : lien('activite', ['id' => 3]). */
+// construit l'adresse d'une page
 function lien(string $page, array $params = []): string
 {
     return 'index.php?' . http_build_query(['page' => $page] + $params);
 }
 
+// redirige vers une autre page
 function rediriger(string $page, array $params = []): void
 {
     header('Location: ' . lien($page, $params));
     exit;
 }
 
-/** Affiche une vue du dossier views/ dans le gabarit commun. */
+// affiche une vue avec l'entête et le pied de page
 function afficher(string $vue, array $variablesDeLaVue = []): void
 {
     extract($variablesDeLaVue, EXTR_SKIP);
@@ -34,7 +35,7 @@ function afficher(string $vue, array $variablesDeLaVue = []): void
     require __DIR__ . '/../views/layout/pied.php';
 }
 
-/** Arrête le traitement et affiche une page d'erreur. */
+// affiche la page d'erreur et arrête tout
 function erreur(int $code, string $message): void
 {
     http_response_code($code);
@@ -42,12 +43,13 @@ function erreur(int $code, string $message): void
     exit;
 }
 
-/** Message à afficher une seule fois, à la prochaine page. Types : succes, erreur. */
+// message affiché une seule fois sur la page d'après
 function flash(string $type, string $message): void
 {
     $_SESSION['flash'][] = ['type' => $type, 'message' => $message];
 }
 
+// récupère les messages et les efface
 function lireFlashs(): array
 {
     $messages = $_SESSION['flash'] ?? [];
@@ -55,11 +57,13 @@ function lireFlashs(): array
     return $messages;
 }
 
+// date au format français
 function dateFr(?string $date): string
 {
     return $date ? date('d/m/Y', strtotime($date)) : '';
 }
 
+// date et heure dans la langue choisie
 function dateHeureFr(?string $date): string
 {
     if (!$date) {
@@ -71,58 +75,62 @@ function dateHeureFr(?string $date): string
     ]);
 }
 
-/** Nom affiché d'une personne : le nom d'usage remplace le nom s'il existe. */
+// prénom puis nom d'usage ou nom
 function nomComplet(array $p): string
 {
     return trim($p['prenom'] . ' ' . (($p['nom_usage'] ?? '') ?: $p['nom']));
 }
 
-/** Libellé d'une personne dans une liste déroulante : l'identifiant départage les homonymes. */
+// nom avec l'identifiant pour les homonymes
 function libellePersonnel(array $p): string
 {
     $identifiant = $p['identifiant_scientifique'] ?? '';
     return nomComplet($p) . ($identifiant !== '' ? ' (' . $identifiant . ')' : '');
 }
 
-// ---------- Lecture et validation des données reçues ----------
+// lecture des formulaires
 
-/** Lit un champ texte de formulaire. Une valeur qui n'est pas du texte devient une chaîne vide. */
+// lit un champ de formulaire
 function post(string $nom): string
 {
     $valeur = $_POST[$nom] ?? '';
     return is_string($valeur) ? trim($valeur) : '';
 }
 
+// pareil pour un paramètre de l'adresse
 function get(string $nom): string
 {
     $valeur = $_GET[$nom] ?? '';
     return is_string($valeur) ? trim($valeur) : '';
 }
 
-/** Convertit un identifiant reçu en entier. Renvoie 0 s'il est invalide ou trop grand pour la BDD. */
+// transforme un id reçu en entier sinon 0
 function idDepuis(string $valeur): int
 {
     return (ctype_digit($valeur) && strlen($valeur) <= 9) ? (int) $valeur : 0;
 }
 
+// vérifie qu'une date existe vraiment
 function dateValide(string $date): bool
 {
     $objet = DateTime::createFromFormat('Y-m-d', $date);
     return $objet !== false && $objet->format('Y-m-d') === $date;
 }
 
-/** Valide le format envoyé par un champ <input type="datetime-local">. */
+// pareil avec l'heure
 function dateHeureValide(string $date): bool
 {
     $objet = DateTime::createFromFormat('Y-m-d\TH:i', $date);
     return $objet !== false && $objet->format('Y-m-d\TH:i') === $date;
 }
 
+// vrai si le texte est trop long
 function tropLong(string $texte, int $maximum): bool
 {
     return mb_strlen($texte, 'UTF-8') > $maximum;
 }
 
+// la page doit venir d'un formulaire en POST
 function exigerPost(): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -130,8 +138,10 @@ function exigerPost(): void
     }
 }
 
-// ---------- Protection CSRF ----------
+// protection CSRF
+// chaque formulaire envoie un jeton secret que les autres sites ne connaissent pas
 
+// jeton de la session créé la première fois
 function jetonCsrf(): string
 {
     if (empty($_SESSION['csrf'])) {
@@ -140,57 +150,63 @@ function jetonCsrf(): string
     return $_SESSION['csrf'];
 }
 
+// champ caché à mettre dans les formulaires
 function champCsrf(): string
 {
     return '<input type="hidden" name="csrf" value="' . e(jetonCsrf()) . '">';
 }
 
+// vérifie le jeton reçu
 function csrfValide(): bool
 {
     $jeton = $_POST['csrf'] ?? '';
     return is_string($jeton) && !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $jeton);
 }
 
-// ---------- Utilisateur connecté et droits ----------
+// personne connectée et droits
 
-/** Renvoie le personnel connecté (avec ses rôles et permissions), ou null. */
+// la personne connectée ou null
 function moi(): ?array
 {
     return $GLOBALS['moi'] ?? null;
 }
 
+// vrai si la personne a cette permission
 function peut(string $permission): bool
 {
     $utilisateur = moi();
     return $utilisateur !== null && in_array($permission, $utilisateur['permissions'], true);
 }
 
-/** Vrai si le rôle est détenu en propre, et non reçu par délégation. */
+// vrai si elle a le rôle elle-même sans délégation
 function estTitulaire(string $codeRole): bool
 {
     $utilisateur = moi();
     return $utilisateur !== null && in_array($codeRole, $utilisateur['roles_titulaires'], true);
 }
 
-/** Applique la règle "droit requis" décrite dans config/routes.php. */
+// vérifie le droit demandé par une page dans routes.php
 function droitAccorde(string $droit): bool
 {
     if ($droit === 'public') {
         return true;
     }
+    // il faut être connecté
     if (moi() === null) {
         return false;
     }
     if ($droit === 'connecte') {
         return true;
     }
+    // il faut avoir le rôle soi-même
     if (strpos($droit, 'titulaire:') === 0) {
         return estTitulaire(substr($droit, strlen('titulaire:')));
     }
+    // sinon c'est une permission
     return peut($droit);
 }
 
-/** Sert à masquer les liens et les boutons vers les pages non autorisées. */
+// sert à cacher les liens qu'on ne peut pas ouvrir
 function peutAcceder(string $page): bool
 {
     $route = $GLOBALS['routes'][$page] ?? null;

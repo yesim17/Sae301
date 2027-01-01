@@ -1,63 +1,62 @@
 <?php
 // config/routes.php
-// page => [fichier du contrôleur, fonction à appeler, droit requis]
-//
-// Droit requis :
-//   'public'             : accessible sans connexion
-//   'connecte'           : tout personnel connecté
-//   'titulaire:CODE'     : rôle détenu en propre (une délégation ne suffit pas)
-//   'CODE_PERMISSION'    : permission de la table "permission" (rôle propre ou délégué)
-//
-// Cette table sert aussi à construire le menu : une page non autorisée n'y apparaît pas.
+// toutes les pages du site avec leur contrôleur leur fonction et le droit demandé
+// connecte il faut être connecté
+// titulaire:CODE il faut avoir le rôle soi-même
+// sinon c'est le code d'une permission
 
 return [
+    // connexion langue déconnexion et RGPD
     'connexion'            => ['auth', 'pageConnexion', 'public'],
-    // Changement de langue de l'interface (bouton Français / English).
     'langue'               => ['langue', 'changerLangue', 'public'],
     'deconnexion'          => ['auth', 'deconnexion', 'connecte'],
-    // Information RGPD : lisible par tous, même sans être connecté.
+    // la page RGPD est ouverte à tout le monde
     'donnees-personnelles' => ['donnees', 'pageDonneesPersonnelles', 'public'],
 
+    // activités
     'activites'            => ['activite', 'pageMesActivites', 'connecte'],
     'soumettre'            => ['activite', 'soumettreSelection', 'ACTIVITE_CREATE'],
     'declarer'             => ['activite', 'pageDeclarer', 'ACTIVITE_CREATE'],
     'activite'             => ['activite', 'pageDetail', 'connecte'],
     'participant-ajouter'  => ['activite', 'ajouterCoParticipant', 'ACTIVITE_CREATE'],
     'participant-retirer'  => ['activite', 'retirerCoParticipant', 'ACTIVITE_CREATE'],
-    // US-08 : annuler la fusion d'une déclaration avec une activité collective existante.
+    // annuler une fusion
     'fusion-annuler'       => ['activite', 'annulerFusionDeclaration', 'ACTIVITE_CREATE'],
     'bilan'                => ['activite', 'pageBilanEquipe', 'connecte'],
 
+    // alertes
     'alertes'              => ['alerte', 'pageAlertes', 'connecte'],
     'alerte-repondre'      => ['alerte', 'repondreAlerte', 'connecte'],
 
+    // personnels
     'personnels'           => ['personnel', 'pageListePersonnels', 'PROFIL_DISABLE'],
     'personnel-form'       => ['personnel', 'pageFormulairePersonnel', 'PROFIL_DISABLE'],
     'personnel-activation' => ['personnel', 'changerActivation', 'PROFIL_DISABLE'],
-    // US-04 : organisation du laboratoire et rattachement des personnels aux groupes (gestionnaire RH).
+    // organisation du labo
     'organisation'         => ['organisation', 'pageOrganisation', 'PROFIL_DISABLE'],
     'rattachement-ajouter' => ['personnel', 'ajouterRattachementDuProfil', 'PROFIL_DISABLE'],
     'rattachement-terminer'=> ['personnel', 'terminerRattachementDuProfil', 'PROFIL_DISABLE'],
-    // US-04 : responsabilités (fonctions de gestion) sur une entité, avec fin de mandat.
+    // responsabilités
     'responsabilite-ajouter' => ['personnel', 'ajouterResponsabiliteDuProfil', 'PROFIL_DISABLE'],
     'responsabilite-terminer'=> ['personnel', 'terminerResponsabiliteDuProfil', 'PROFIL_DISABLE'],
 
+    // droits et délégations
     'delegations'          => ['droits', 'pageDelegations', 'connecte'],
     'delegation-revoquer'  => ['droits', 'annulerDelegation', 'connecte'],
     'grille'               => ['droits', 'pageGrille', 'titulaire:ADMIN_FONCTIONNEL'],
-    // Contient d'anciennes valeurs d'activités : jamais accordé au gestionnaire RH (voir model/droits.php).
+    // le gestionnaire RH ne voit jamais le journal
     'journal'              => ['journal', 'pageJournal', 'JOURNAL_VIEW'],
 
+    // campagnes
     'campagnes'            => ['campagne', 'pageCampagnes', 'CAMPAGNE_CREATE'],
-    // Contenu scientifique : jamais accordé au gestionnaire RH (voir model/droits.php).
+    // le gestionnaire RH ne voit pas le contenu scientifique
     'comparaison'          => ['comparaison', 'pageComparaison', 'ACTIVITE_COMPARE'],
     'campagne-cloturer'    => ['campagne', 'cloturerCampagne', 'CAMPAGNE_CREATE'],
-    // US-14 : la réouverture d'une campagne gelée est réservée aux administrateurs fonctionnels titulaires.
+    // seul l'admin titulaire peut rouvrir une campagne
     'campagne-rouvrir'     => ['campagne', 'rouvrirCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
     'campagne-regeler'     => ['campagne', 'regelerCampagne', 'titulaire:ADMIN_FONCTIONNEL'],
 
-    // US-12 : imports. Le personnel importe ses publications (fichier BibTeX ou HAL) ; l'administrateur
-    // fonctionnel importe les données d'enseignement. Les pages d'un import vérifient elles-mêmes qui peut le gérer.
+    // imports
     'mes-imports'          => ['import', 'pageMesImports', 'ACTIVITE_CREATE'],
     'identifiants-enregistrer' => ['import', 'enregistrerMesIdentifiants', 'ACTIVITE_CREATE'],
     'import-publications'  => ['import', 'importerPublications', 'ACTIVITE_CREATE'],
@@ -69,7 +68,7 @@ return [
     'import-abandonner'    => ['import', 'abandonnerImportDepuisRapport', 'connecte'],
     'import-completer'     => ['import', 'pageCompleterActivite', 'ACTIVITE_CREATE'],
 
-    // US-23 : catalogue d'activités et gabarits documentaires, réservés à l'administrateur fonctionnel.
+    // catalogue et gabarits pour l'admin fonctionnel
     'catalogue'               => ['catalogue', 'pageCatalogue', 'CATALOGUE_ADMIN'],
     'categorie-enregistrer'   => ['catalogue', 'enregistrerCategorieCatalogue', 'CATALOGUE_ADMIN'],
     'type-activite'           => ['catalogue', 'pageTypeActivite', 'CATALOGUE_ADMIN'],
@@ -85,9 +84,10 @@ return [
     'gabarit-version'         => ['gabarit', 'pageVersionGabarit', 'CATALOGUE_ADMIN'],
     'gabarit-correspondance'  => ['gabarit', 'pageCorrespondanceGabarit', 'CATALOGUE_ADMIN'],
 
-    // US-15 : tableau de bord du responsable. La page vérifie aussi que le périmètre choisi est le sien.
+    // tableau de bord du responsable
     'tableau-de-bord'      => ['tableau', 'pageTableauDeBord', 'TABLEAU_BORD_VIEW'],
 
+    // relances et rapport
     'relances'             => ['relance', 'pageRelances', 'RELANCE_SEND'],
     'relances-envoyer'     => ['relance', 'envoyerRelances', 'RELANCE_SEND'],
     'relances-reglages'    => ['relance', 'enregistrerReglagesRelances', 'RELANCE_SEND'],
@@ -95,7 +95,7 @@ return [
     'appel-projets-retirer' => ['relance', 'retirerAppelProjetsPage', 'RELANCE_SEND'],
     'generer_rapport' => ['Gestionrapport', 'afficherRapport', 'RAPPORT_EXPORT'],
 
-    // US-19 : génération du rapport HCERES, réservée aux responsables (titulaires du rôle Responsable).
+    // rapport HCERES pour les responsables
     'hceres'               => ['hceres', 'pageHceres', 'titulaire:RESPONSABLE'],
     'hceres-demander'      => ['hceres', 'demanderRapportHceres', 'titulaire:RESPONSABLE'],
     'hceres-telecharger'   => ['hceres', 'telechargerRapportHceres', 'titulaire:RESPONSABLE'],
