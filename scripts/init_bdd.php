@@ -1,13 +1,13 @@
 <?php
 // scripts/init_bdd.php
-// Crée le schéma local à partir des changelogs Liquibase de bddliquibase/.
-// Usage : php scripts/init_bdd.php
-// Nécessite une base PostgreSQL joignable avec les paramètres de config/param.php.
+// crée la base locale avec les changelogs
+// on le lance avec php scripts/init_bdd.php
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/param.php';
 
+// connexion à PostgreSQL sinon on arrête
 $dsn = 'pgsql:host=' . DB_HOST . ';dbname=' . DB_NAME;
 try {
     $pdo = new PDO($dsn, DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -16,7 +16,7 @@ try {
     exit(1);
 }
 
-// Ordre d'application : les tables, puis les données, puis les évolutions.
+// les tables puis les données puis les évolutions
 $changelogs = [
     '01-creationde-tables.sql',
     '02-insert-donnees.sql',
@@ -38,12 +38,14 @@ $changelogs = [
     '17-relance-parametrables.sql',
 ];
 
+// si la table personnel existe on ne fait rien
 $dejaLa = $pdo->query("SELECT to_regclass('public.personnel')")->fetchColumn();
 if ($dejaLa !== null) {
     echo "Le schéma existe déjà (table personnel présente) : rien à faire." . PHP_EOL;
     exit(0);
 }
 
+// on lance les fichiers SQL un par un
 foreach ($changelogs as $fichier) {
     $chemin = __DIR__ . '/../bddliquibase/changelogs/' . $fichier;
     $sql = file_get_contents($chemin);
