@@ -1,9 +1,6 @@
 <?php
 // controller/relance.php
-// US-22 : relances d'inactivité, rappels d'échéance et d'appels à projets, réglages des durées.
-// Permission RELANCE_SEND, vérifiée dans index.php. Les envois eux-mêmes sont dans model/relance.php :
-// le script automatique (scripts/relances_automatiques.php) utilise les mêmes fonctions.
-//
+// relances et rappels avec les réglages des durées
 require_once __DIR__ . '/../model/relance.php';
 
 const TYPES_RELANCE_LIBELLES = [
@@ -12,6 +9,7 @@ const TYPES_RELANCE_LIBELLES = [
     'RAPPEL_APPEL_PROJETS' => "Rappel d'appel à projets",
 ];
 
+// page des relances
 function pageRelances(PDO $pdo): void
 {
     $reglages = reglagesRelance($pdo);
@@ -26,6 +24,7 @@ function pageRelances(PDO $pdo): void
     ]);
 }
 
+// envoie un type de relances
 function envoyerRelances(PDO $pdo): void
 {
     exigerPost();
@@ -50,10 +49,12 @@ function envoyerRelances(PDO $pdo): void
     rediriger('relances');
 }
 
+// enregistre les durées
 function enregistrerReglagesRelances(PDO $pdo): void
 {
     exigerPost();
     [$valeurs, $erreurs] = validerReglagesRelance($_POST);
+    // durée fausse donc on n'enregistre rien
     if ($erreurs) {
         foreach ($erreurs as $erreur) {
             flash('erreur', $erreur);
@@ -65,11 +66,14 @@ function enregistrerReglagesRelances(PDO $pdo): void
     rediriger('relances');
 }
 
+// crée un appel à projets
 function ajouterAppelProjets(PDO $pdo): void
 {
     exigerPost();
     $titre = post('titre');
     $dateRetour = post('date_retour');
+
+    // on garde seulement les id valides
     $destinataires = [];
     foreach (is_array($_POST['destinataires'] ?? null) ? $_POST['destinataires'] : [] as $valeur) {
         $id = is_string($valeur) ? idDepuis($valeur) : 0;
@@ -90,6 +94,7 @@ function ajouterAppelProjets(PDO $pdo): void
     rediriger('relances');
 }
 
+// retire un appel à projets
 function retirerAppelProjetsPage(PDO $pdo): void
 {
     exigerPost();

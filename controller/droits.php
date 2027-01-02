@@ -1,12 +1,13 @@
 <?php
 // controller/droits.php
-// Grille de permissions et délégations temporaires.
+// grille des droits et délégations
 
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
 
-// ---------- Grille de permissions ----------
+// grille des droits
 
+// affiche la grille et enregistre les cases cochées
 function pageGrille(PDO $pdo): void
 {
     $roles = roles($pdo);
@@ -15,8 +16,7 @@ function pageGrille(PDO $pdo): void
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $cochees = is_array($_POST['cases'] ?? null) ? $_POST['cases'] : [];
 
-        // On parcourt les rôles et permissions existants : une valeur inventée est ignorée,
-        // de même qu'une case interdite (contenu scientifique pour le gestionnaire RH).
+        // on ignore les valeurs inventées et les cases interdites
         $cases = [];
         foreach ($roles as $role) {
             foreach ($permissions as $permission) {
@@ -38,12 +38,14 @@ function pageGrille(PDO $pdo): void
     ]);
 }
 
-// ---------- Délégations ----------
+// délégations
 
+// vérifie une délégation
 function validerDelegation(array $v, array $collegues, array $roles): array
 {
     $erreurs = [];
 
+    // collègue actif et rôle qu'on a soi-même
     if (!in_array($v['delegataire_id'], array_map('intval', array_column($collegues, 'id')), true)) {
         $erreurs['delegataire_id'] = t('droits.erreur.collegue_actif');
     }
@@ -56,6 +58,7 @@ function validerDelegation(array $v, array $collegues, array $roles): array
     if (!dateHeureValide($v['date_fin'])) {
         $erreurs['date_fin'] = t('droits.erreur.fin_obligatoire');
     }
+    // la fin doit être après le début et pas déjà passée
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin'])) {
         if ($v['date_fin'] <= $v['date_debut']) {
             $erreurs['date_fin'] = t('droits.erreur.fin_apres_debut');
@@ -66,6 +69,7 @@ function validerDelegation(array $v, array $collegues, array $roles): array
     return $erreurs;
 }
 
+// délégations données et reçues
 function pageDelegations(PDO $pdo): void
 {
     $utilisateur = moi();
@@ -83,6 +87,7 @@ function pageDelegations(PDO $pdo): void
         ];
         $erreurs = validerDelegation($valeurs, $collegues, $roles);
 
+        // le T du champ date heure devient un espace pour la base
         if (!$erreurs) {
             creerDelegation(
                 $pdo,
@@ -107,6 +112,7 @@ function pageDelegations(PDO $pdo): void
     ]);
 }
 
+// révoque une délégation qu'on a donnée
 function annulerDelegation(PDO $pdo): void
 {
     exigerPost();

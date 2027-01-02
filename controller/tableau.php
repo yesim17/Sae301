@@ -1,13 +1,12 @@
 <?php
 // controller/tableau.php
-// US-15 : tableau de bord consolidé du responsable. Une seule page :
-// - en GET, elle affiche le tableau avec les réglages enregistrés (ou ceux par défaut) ;
-// - en POST, elle contrôle les réglages choisis (période, périmètre, colonnes, tri, personnels inclus),
-//   les enregistre pour la prochaine visite, puis réaffiche le tableau recalculé.
+// tableau de bord du responsable
+// en GET on affiche avec les réglages enregistrés
+// en POST on recalcule et on enregistre
 
 require_once __DIR__ . '/../model/tableau.php';
 
-/** Identifiants (entiers) cochés ou envoyés dans une liste du formulaire. */
+// id cochés dans une liste du formulaire
 function identifiantsPostes(string $nom): array
 {
     $valeurs = is_array($_POST[$nom] ?? null) ? $_POST[$nom] : [];
@@ -20,7 +19,7 @@ function identifiantsPostes(string $nom): array
     return $ids;
 }
 
-/** Réglages envoyés par le formulaire du tableau de bord. */
+// réglages envoyés par le formulaire
 function reglagesPostes(array $anciens): array
 {
     $colonnes = [];
@@ -34,7 +33,7 @@ function reglagesPostes(array $anciens): array
         $ordre[(string) $colonne] = is_string($position) ? trim($position) : '';
     }
 
-    // Un clic sur l'en-tête d'une colonne trie sur elle ; un deuxième clic inverse le sens.
+    // un clic trie la colonne et un deuxième clic inverse
     $tri = $anciens['tri'];
     $sens = $anciens['sens'];
     if (post('tri') !== '') {
@@ -42,7 +41,7 @@ function reglagesPostes(array $anciens): array
             $sens = $anciens['sens'] === 'ASC' ? 'DESC' : 'ASC';
         } else {
             $tri = post('tri');
-            // Les noms se lisent de A à Z, les chiffres du plus grand au plus petit.
+            // les noms de A à Z et les nombres du plus grand au plus petit
             $sens = $tri === 'nom' ? 'ASC' : 'DESC';
         }
     }
@@ -57,8 +56,10 @@ function reglagesPostes(array $anciens): array
     ];
 }
 
+// page du tableau de bord
 function pageTableauDeBord(PDO $pdo): void
 {
+    // il faut une responsabilité en cours
     $moi = (int) moi()['id'];
     $perimetre = perimetreResponsable($pdo, $moi);
     if (!$perimetre) {
@@ -69,11 +70,13 @@ function pageTableauDeBord(PDO $pdo): void
     $erreurs = [];
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        // bouton réinitialiser
         if (post('reinitialiser') !== '') {
             effacerReglages($pdo, $moi);
             flash('succes', t('tableau.defaut_retabli'));
             rediriger('tableau-de-bord');
         }
+        // l'entité doit être dans le périmètre
         $saisie = reglagesPostes($reglages);
         if (!in_array($saisie['entite'], $perimetre, true)) {
             erreur(403, t('tableau.hors_perimetre'));
@@ -89,7 +92,7 @@ function pageTableauDeBord(PDO $pdo): void
             rediriger('tableau-de-bord');
         }
     } elseif (get('entite') !== '') {
-        // Lien direct vers un périmètre (tableau-de-bord&entite=3) : refusé s'il n'est pas dans le sien.
+        // lien direct vers une entité hors périmètre refusé
         $entite = idDepuis(get('entite'));
         if (!in_array($entite, $perimetre, true)) {
             erreur(403, t('tableau.hors_perimetre'));

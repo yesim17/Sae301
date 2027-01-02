@@ -1,14 +1,18 @@
 <?php
+// controller/comparaison.php
+// compare deux campagnes pour une entité du responsable
+
 require_once __DIR__ . '/../model/campagne.php';
 require_once __DIR__ . '/../model/comparaison.php';
 require_once __DIR__ . '/../model/tableau.php';
 
+// nombre de jours d'une campagne
 function dureeEnJours(array $campagne): int
 {
     return (new DateTime($campagne['date_debut']))->diff(new DateTime($campagne['date_fin']))->days + 1;
 }
 
-/** Transforme les lignes SQL en tableau [type => total]. */
+// met les lignes sous la forme type vers total
 function regrouperParType(array $lignes): array
 {
     $res = [];
@@ -18,16 +22,18 @@ function regrouperParType(array $lignes): array
     return $res;
 }
 
+// page de comparaison
 function pageComparaison(PDO $pdo): void
 {
-    // US-17 : la comparaison est réservée aux responsables (direction ou responsabilité en cours),
-    // et elle porte sur un niveau de leur périmètre : laboratoire, département ou groupe.
+    // seulement pour les responsables sur leur périmètre
     $perimetre = perimetreResponsable($pdo, (int) moi()['id']);
     if (!$perimetre) {
         erreur(403, t('comparaison.reserve_responsables'));
     }
     $entites = entitesDuPerimetre($pdo, $perimetre);
     $toutesEntites = $pdo->query('SELECT id, nom, type_entite, parent_id FROM entite')->fetchAll();
+
+    // par défaut la première entité du périmètre
     $idEntite = idDepuis(get('entite'));
     if ($idEntite === 0) {
         $idEntite = (int) $entites[0]['id'];
@@ -41,6 +47,7 @@ function pageComparaison(PDO $pdo): void
             $entite = $choix;
         }
     }
+    // l'entité et tout ce qui est en dessous
     $entiteIds = sousEntites($toutesEntites, $idEntite);
 
     $campagnes = listerCampagnes($pdo);
@@ -61,9 +68,11 @@ function pageComparaison(PDO $pdo): void
             $a = $parId[$idA];
             $b = $parId[$idB];
 
+            // comparer une campagne avec elle-même ne sert à rien
             if ($idA === $idB || ($a['date_debut'] === $b['date_debut'] && $a['date_fin'] === $b['date_fin'])) {
                 $erreurs[] = t('comparaison.erreur_identiques');
             } else {
+                // durées différentes donc on prévient
                 $dureeA = dureeEnJours($a);
                 $dureeB = dureeEnJours($b);
                 if ($dureeA !== $dureeB) {
@@ -73,12 +82,14 @@ function pageComparaison(PDO $pdo): void
                 $parTypeA = regrouperParType(agregerActivitesParTypePerimetre($pdo, $entiteIds, $a['date_debut'], $a['date_fin']));
                 $parTypeB = regrouperParType(agregerActivitesParTypePerimetre($pdo, $entiteIds, $b['date_debut'], $b['date_fin']));
 
+                // sans activité on ne peut pas comparer
                 if (!$parTypeA || !$parTypeB) {
                     $insuffisant = true;
                 } else {
                     $types = array_unique(array_merge(array_keys($parTypeA), array_keys($parTypeB)));
                     sort($types);
 
+                    // 0 si le type n'est pas dans la campagne
                     $serieA = [];
                     $serieB = [];
                     foreach ($types as $type) {

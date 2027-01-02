@@ -1,7 +1,6 @@
 <?php
 // controller/organisation.php
-// US-04 : page « Organisation » — l'arbre laboratoire > départements > groupes,
-// l'ajout d'un département ou d'un groupe par le gestionnaire RH, et les responsables en cours de chaque entité.
+// arbre du labo et ajout d'un département ou d'un groupe
 
 require_once __DIR__ . '/../model/organisation.php';
 
@@ -10,6 +9,7 @@ function pageOrganisation(PDO $pdo): void
     $erreurs = [];
     $valeurs = ['nom' => '', 'type_entite' => 'GROUPE', 'parent_id' => 0];
 
+    // on vérifie l'entité puis on la crée
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exigerPost();
         $valeurs = [
@@ -19,6 +19,7 @@ function pageOrganisation(PDO $pdo): void
         ];
         $erreurs = validerEntite($pdo, $valeurs);
         if (!$erreurs) {
+            // le labo n'a pas de parent donc null
             $parent = $valeurs['parent_id'] !== 0 ? $valeurs['parent_id'] : null;
             creerEntite($pdo, $valeurs['nom'], $valeurs['type_entite'], $parent);
             flash('succes', t('organisation.flash.ajout', [
@@ -31,7 +32,7 @@ function pageOrganisation(PDO $pdo): void
 
     afficher('organisation/index', [
         'arbre' => arbreOrganisation($pdo),
-        // Responsables en cours de chaque entité, affichés à côté de son nom (US-04).
+        // responsables affichés à côté du nom
         'responsables' => responsablesParEntite($pdo),
         'parents' => parentsPossibles($pdo),
         'valeurs' => $valeurs,

@@ -1,6 +1,6 @@
 <?php
 // controller/activite.php
-// Dossier personnel (recherche, filtres, tri), déclaration d'activité, doublons (US-08) et bilan d'équipe.
+// mon dossier la déclaration les doublons et le bilan d'équipe
 
 require_once __DIR__ . '/../model/activite.php';
 require_once __DIR__ . '/../model/personnel.php';
@@ -8,11 +8,12 @@ require_once __DIR__ . '/../model/reference.php';
 require_once __DIR__ . '/../model/doublon.php';
 require_once __DIR__ . '/../model/catalogue.php';
 
+// filtres qu'on peut mettre dans l'adresse
 const CLES_FILTRES = ['q', 'du', 'au', 'nature', 'type', 'statut', 'tri', 'sens'];
 
-// ---------- Dossier personnel ----------
+// dossier personnel
 
-/** Lit les filtres de l'URL. Une valeur invalide est ignorée plutôt que de provoquer une erreur SQL. */
+// lit les filtres et ignore les valeurs fausses
 function lireFiltres(): array
 {
     $filtres = [];
@@ -25,6 +26,7 @@ function lireFiltres(): array
     if (!dateValide($filtres['au'])) {
         $filtres['au'] = '';
     }
+    // on garde seulement les valeurs connues
     if (!in_array($filtres['nature'], ['individuelle', 'collective'], true)) {
         $filtres['nature'] = '';
     }
@@ -34,6 +36,7 @@ function lireFiltres(): array
     if (!isset(STATUTS_ACTIVITE[$filtres['statut']])) {
         $filtres['statut'] = '';
     }
+    // tri par date par défaut
     if (!isset(TRIS_ACTIVITE[$filtres['tri']])) {
         $filtres['tri'] = 'date';
     }
@@ -43,6 +46,7 @@ function lireFiltres(): array
     return $filtres;
 }
 
+// affiche mon dossier avec les filtres
 function pageMesActivites(PDO $pdo): void
 {
     $filtres = lireFiltres();
@@ -57,7 +61,7 @@ function pageMesActivites(PDO $pdo): void
     ]);
 }
 
-/** Action groupée : soumet les brouillons cochés, puis revient à la liste avec les mêmes filtres et le même tri. */
+// soumet tous les brouillons cochés
 function soumettreSelection(PDO $pdo): void
 {
     exigerPost();
@@ -74,6 +78,7 @@ function soumettreSelection(PDO $pdo): void
     if (!$ids) {
         flash('erreur', t('activite.flash.cochez_activite'));
     } else {
+        // les brouillons d'une période gelée ne partent pas
         $gelees = compterBrouillonsGeles($pdo, $ids, moi()['id']);
         $nombre = soumettreActivites($pdo, $ids, moi()['id']);
         if ($gelees > 0) {
@@ -94,8 +99,9 @@ function soumettreSelection(PDO $pdo): void
     rediriger('activites', array_intersect_key($retour, array_flip(CLES_FILTRES)));
 }
 
-// ---------- Déclaration ----------
+// déclaration
 
+// lit le formulaire de déclaration
 function lireFormulaireActivite(): array
 {
     $specifiques = is_array($_POST['specifiques'] ?? null) ? $_POST['specifiques'] : [];
@@ -103,7 +109,7 @@ function lireFormulaireActivite(): array
         return is_string($valeur) ? trim($valeur) : '';
     }, $specifiques);
 
-    // Les lignes de co-participants laissées entièrement vides sont ignorées.
+    // une ligne de co-participant vide est ignorée
     $participants = [];
     $lignes = is_array($_POST['participants'] ?? null) ? $_POST['participants'] : [];
     foreach ($lignes as $ligne) {
@@ -129,7 +135,7 @@ function lireFormulaireActivite(): array
     ];
 }
 
-/** Renvoie la ligne du catalogue correspondant à l'identifiant reçu, ou null. */
+// type du catalogue avec cet id ou null
 function typeChoisi(array $types, int $id): ?array
 {
     foreach ($types as $type) {
@@ -140,16 +146,17 @@ function typeChoisi(array $types, int $id): ?array
     return null;
 }
 
-/** Une personne n'est valable que si elle figure dans la liste des collègues actifs. */
 function estCollegue(array $collegues, int $id): bool
 {
     return in_array($id, array_map('intval', array_column($collegues, 'id')), true);
 }
 
+// vérifie une déclaration
 function validerActivite(array $v, array $types, array $structures, array $collegues): array
 {
     $erreurs = [];
 
+    // pour une activité collective le type doit être collectif
     $type = typeChoisi($types, $v['type_activite_id']);
     if ($type === null) {
         $erreurs['type_activite_id'] = t('activite.erreur.type_obligatoire');
@@ -174,9 +181,9 @@ function validerActivite(array $v, array $types, array $structures, array $colle
         $erreurs['structure_id'] = t('activite.erreur.structure_inconnue');
     }
 
-    // Seuls les champs du type sélectionné sont contrôlés : ceux des autres types sont ignorés.
+    // on vérifie seulement les champs du type choisi
     if ($type !== null) {
-        // US-23 : un champ ajouté par l'administrateur ne s'impose qu'aux déclarations créées à partir de sa date d'effet.
+        // un champ ajouté compte seulement après sa date d'effet
         foreach (champsDuType($type, $v['date_creation'] ?? null) as $nom => $champ) {
             $valeur = $v['specifiques'][$nom] ?? '';
             $libelleChamp = libelleChampType($type['code'], $nom, $champ);
@@ -199,6 +206,7 @@ function validerActivite(array $v, array $types, array $structures, array $colle
     return $erreurs;
 }
 
+// vérifie les co-participants
 function validerParticipants(array $participants, array $collegues): array
 {
     if (!$participants) {
@@ -208,6 +216,7 @@ function validerParticipants(array $participants, array $collegues): array
     $erreurs = [];
     $dejaVus = [];
     foreach ($participants as $i => $participant) {
+        // chaque message dit quelle ligne corriger
         $numero = t('activite.erreur.prefixe_participant', ['%numero%' => $i + 1]) . ' ';
         if (!estCollegue($collegues, $participant['personnel_id'])) {
             $erreurs['participant_' . $i] = $numero . t('activite.erreur.participant_personne');
@@ -223,10 +232,7 @@ function validerParticipants(array $participants, array $collegues): array
     return $erreurs;
 }
 
-/**
- * Libellé affichable d'un champ propre à un type du catalogue.
- * La clé de traduction manquante laisse le libellé français de la constante.
- */
+// libellé d'un champ du type dans la langue choisie
 function libelleChampType(string $codeType, string $nomChamp, array $champ): string
 {
     $cle = 'activite.champ.' . $codeType . '.' . $nomChamp;
@@ -234,14 +240,13 @@ function libelleChampType(string $codeType, string $nomChamp, array $champ): str
     return $traduit === $cle ? $champ['libelle'] : $traduit;
 }
 
-/** La BDD n'a pas de colonnes pour les champs propres à un type : ils sont placés en tête de la description. */
+// pas de colonne pour les champs du type donc on les met dans la description
 function composerDescription(array $champs, array $specifiques, string $description): ?string
 {
     $lignes = [];
     foreach ($champs as $nom => $champ) {
         $valeur = $specifiques[$nom] ?? '';
         if ($valeur !== '') {
-            // Une date est écrite au format français (JJ/MM/AAAA) dans la description.
             $lignes[] = $champ['libelle'] . ' : ' . ($champ['format'] === 'date' ? dateFr($valeur) : $valeur);
         }
     }
@@ -252,6 +257,7 @@ function composerDescription(array $champs, array $specifiques, string $descript
     return $texte !== '' ? $texte : null;
 }
 
+// formulaire de déclaration
 function pageDeclarer(PDO $pdo): void
 {
     $utilisateur = moi();
@@ -259,7 +265,7 @@ function pageDeclarer(PDO $pdo): void
     $structures = structures($pdo);
     $collegues = personnelsActifs($pdo, $utilisateur['id']);
     $erreurs = [];
-    // US-08 : activités collectives qui ressemblent à la déclaration (affichées dans une alerte).
+    // activités collectives qui ressemblent à la déclaration
     $doublons = [];
     $roleFusion = 'Contributeur';
     $valeurs = [
@@ -277,7 +283,7 @@ function pageDeclarer(PDO $pdo): void
         $valeurs = lireFormulaireActivite();
         $erreurs = validerActivite($valeurs, $types, $structures, $collegues);
 
-        // US-14 : une activité ne peut pas être déclarée dans la période d'une campagne clôturée.
+        // pas de déclaration dans une campagne fermée
         if (!isset($erreurs['date_activite'])) {
             $campagneGelee = campagneGelantLaPeriode($pdo, $valeurs['date_activite'], (int) $utilisateur['id']);
             if ($campagneGelee !== null) {
@@ -285,23 +291,23 @@ function pageDeclarer(PDO $pdo): void
             }
         }
 
-        // US-08 : avant de créer une activité collective, on cherche si un collègue l'a déjà déclarée.
+        // on regarde si un collègue l'a déjà déclarée
         if (!$erreurs && $valeurs['mode'] === 'collective') {
             $doublons = activitesCollectivesSimilaires(
                 $pdo, $valeurs['titre'], $valeurs['type_activite_id'], $valeurs['date_activite'], (int) $utilisateur['id']
             );
-            // Choix fait dans l'alerte : « creer » (ce n'est pas la même activité) ou l'identifiant de l'activité à rejoindre.
             $choix = post('choix_doublon');
             $roleFusion = post('role_fusion');
             if ($choix === 'creer') {
-                // La personne a vu l'alerte et crée quand même sa déclaration : on ne bloque pas.
+                // la personne veut quand même créer
                 $doublons = [];
             } elseif (idDepuis($choix) !== 0) {
-                // Elle a choisi de fusionner avec l'une des activités proposées.
+                // elle rejoint une activité qui existe déjà
                 $erreurs = fusionnerDepuisLeFormulaire($pdo, $valeurs, $types, $doublons, idDepuis($choix), $roleFusion);
             }
         }
 
+        // pas d'erreur et pas de doublon donc on crée
         if (!$erreurs && !$doublons) {
             $estCollective = $valeurs['mode'] === 'collective';
             $type = typeChoisi($types, $valeurs['type_activite_id']);
@@ -337,10 +343,7 @@ function pageDeclarer(PDO $pdo): void
     ]);
 }
 
-/**
- * US-08 : fusionne la déclaration du formulaire avec l'activité choisie parmi les doublons proposés.
- * En cas de succès, redirige vers l'activité existante. Sinon, renvoie les erreurs à afficher.
- */
+// rattache ma déclaration à une activité qui existe déjà
 function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, array $doublons, int $activiteId, string $role): array
 {
     $utilisateur = moi();
@@ -355,6 +358,7 @@ function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, arr
         return ['fusion' => t('activite.erreur.role_fusion')];
     }
 
+    // on garde ma déclaration pour pouvoir annuler
     $type = typeChoisi($types, $valeurs['type_activite_id']);
     $declaration = [
         'titre' => $valeurs['titre'],
@@ -374,12 +378,11 @@ function fusionnerDepuisLeFormulaire(PDO $pdo, array $valeurs, array $types, arr
     return [];
 }
 
-/** US-08 : annule une fusion ; la déclaration redevient une activité séparée. */
+// annule une fusion
 function annulerFusionDeclaration(PDO $pdo): void
 {
     exigerPost();
     $utilisateur = moi();
-    // Une période gelée lève une PeriodeGeleeException : index.php affiche alors le message du gel.
     $nouvelle = annulerFusion($pdo, idDepuis(post('fusion_id')), (int) $utilisateur['id'], nomComplet($utilisateur));
     if ($nouvelle === 0) {
         flash('erreur', t('activite.erreur.fusion_introuvable'));
@@ -389,14 +392,14 @@ function annulerFusionDeclaration(PDO $pdo): void
     rediriger('activite', ['id' => $nouvelle]);
 }
 
-// ---------- Détail d'une activité et co-participants ----------
+// détail et co-participants
 
+// affiche une activité avec ses co-participants
 function pageDetail(PDO $pdo): void
 {
     $utilisateur = moi();
     $id = idDepuis(get('id'));
-    // Le gestionnaire RH ne voit pas les activités collectives de sa structure (contenu scientifique) :
-    // structureConsultable() renvoie null pour lui.
+    // le gestionnaire RH ne voit pas les activités collectives
     $activite = trouverActiviteVisible($pdo, $id, $utilisateur['id'], structureConsultable($utilisateur));
     if ($activite === null) {
         if (!$utilisateur['acces_scientifique']) {
@@ -406,9 +409,8 @@ function pageDetail(PDO $pdo): void
     }
 
     $estDeclarant = (int) $activite['personnel_id'] === (int) $utilisateur['id'];
-    // US-14 : période gelée si la campagne qui la couvre est clôturée (sauf réouverture exceptionnelle).
     $campagneGelee = campagneGelantLaPeriode($pdo, $activite['date_activite'], (int) $activite['personnel_id']);
-    // Ouvrir l'activité d'un collègue, c'est consulter une donnée individuelle : on la trace.
+    // ouvrir l'activité d'un collègue est noté dans le journal
     if (!$estDeclarant) {
         journaliserConsultation($pdo, (int) $utilisateur['id'], 'activite', $id);
     }
@@ -421,12 +423,12 @@ function pageDetail(PDO $pdo): void
         'peutModifierParticipants' => $estDeclarant && $activite['est_collective'] && peut('ACTIVITE_CREATE') && $campagneGelee === null,
         'messageGel' => $campagneGelee !== null ? messagePeriodeGelee($campagneGelee) : null,
         'collegues' => personnelsActifs($pdo, $utilisateur['id']),
-        // US-08 : si j'ai fusionné ma déclaration avec cette activité, je peux annuler (sauf période gelée).
         'fusion' => $fusion,
         'messageGelFusion' => $gelFusion !== null ? messagePeriodeGelee($gelFusion) : null,
     ]);
 }
 
+// ajoute un co-participant et seul le déclarant peut le faire
 function ajouterCoParticipant(PDO $pdo): void
 {
     exigerPost();
@@ -445,11 +447,13 @@ function ajouterCoParticipant(PDO $pdo): void
     }
 
     if ($erreurs) {
+        // il n'y a qu'une ligne donc on enlève le numéro du message
         $prefixe = t('activite.erreur.prefixe_participant', ['%numero%' => 1]) . ' ';
         foreach ($erreurs as $message) {
             flash('erreur', str_replace($prefixe, '', $message));
         }
     } else {
+        // la participation et sa notification sont enregistrées ensemble
         $pdo->beginTransaction();
         ajouterParticipant(
             $pdo,
@@ -465,6 +469,7 @@ function ajouterCoParticipant(PDO $pdo): void
     rediriger('activite', ['id' => $id]);
 }
 
+// retire un co-participant
 function retirerCoParticipant(PDO $pdo): void
 {
     exigerPost();
@@ -476,8 +481,9 @@ function retirerCoParticipant(PDO $pdo): void
     rediriger('activite', ['id' => idDepuis(post('activite_id'))]);
 }
 
-// ---------- Bilan d'équipe ----------
+// bilan d'équipe
 
+// les activités de ma structure
 function pageBilanEquipe(PDO $pdo): void
 {
     $utilisateur = moi();
