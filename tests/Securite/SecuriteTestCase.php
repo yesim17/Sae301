@@ -1,7 +1,8 @@
 <?php
 // tests/Securite/SecuriteTestCase.php
-// Socle commun aux tests de la US-01 (mots de passe hachés, matrice de droits, délégations, journal) :
-// base SQLite en mémoire avec le schéma des droits. Ce fichier ne contient pas de test.
+// base commune des tests de sécurité avec SQLite en mémoire
+// pas de test dedans
+// chaque test du dossier hérite de cette classe pour avoir la même base de départ
 
 declare(strict_types=1);
 
@@ -13,27 +14,32 @@ require_once __DIR__ . '/../../controller/auth.php';
 
 abstract class SecuriteTestCase extends TestCase
 {
+    // avant chaque test session vide et personne de connecté
     protected function setUp(): void
     {
+        // on vide la session et personne n'est connecté
         $_SESSION = [];
         $GLOBALS['moi'] = null;
+        // et pas d'auteur dans le journal
         unset($GLOBALS['auteur_journal']);
     }
 
+    // après chaque test plus personne n'est connecté
     protected function tearDown(): void
     {
+        // pour ne pas laisser un utilisateur connecté au test suivant
         $GLOBALS['moi'] = null;
     }
 
-    /**
-     * Jeu de données : Yesim (admin), Sophie (RH), Jean (personnel), Lucas (désactivé).
-     * Mot de passe « 1234 » pour tous, sauf Jean qui n'en a pas.
-     */
+    // Yesim admin Sophie RH Jean personnel et Lucas désactivé
+    // mot de passe 1234 pour tous sauf Jean
     protected function baseDeTest(): PDO
     {
+        // base en mémoire qui disparaît à la fin du test
         $pdo = class_exists(\Pdo\Sqlite::class) ? new \Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        // SQLite ne connaît pas NOW donc on la crée en PHP
         $maintenant = fn () => date('Y-m-d H:i:s');
         if ($pdo instanceof \Pdo\Sqlite) {
             $pdo->createFunction('NOW', $maintenant);
@@ -41,6 +47,7 @@ abstract class SecuriteTestCase extends TestCase
             $pdo->sqliteCreateFunction('NOW', $maintenant);
         }
 
+        // les tables des profils des rôles des permissions des délégations et du journal
         $pdo->exec(
             "CREATE TABLE personnel (
                 id INTEGER PRIMARY KEY, nom TEXT NOT NULL, nom_usage TEXT, prenom TEXT NOT NULL,
@@ -68,7 +75,9 @@ abstract class SecuriteTestCase extends TestCase
             );"
         );
 
+        // le même mot de passe haché pour tous
         $hash = $pdo->quote(password_hash('1234', PASSWORD_DEFAULT));
+        // quatre personnes trois rôles quatre permissions et le lien entre eux
         $pdo->exec(
             "INSERT INTO personnel (id, nom, prenom, statut, identifiant_scientifique, est_actif, password_hash) VALUES
                 (1, 'Sehil', 'Yesim', 'Etudiant/Dev', 'YSEHIL2026', 1, $hash),
@@ -90,16 +99,18 @@ abstract class SecuriteTestCase extends TestCase
                 (3, 3);
             INSERT INTO personnel_role (personnel_id, role_id) VALUES (1, 1), (2, 2), (3, 3), (4, 3);"
         );
-        // (2, 2) simule une case RH x contenu scientifique insérée directement en base, hors grille.
+        // la case RH contenu scientifique ajoutée en base hors grille
         return $pdo;
     }
 
+    // ajoute une délégation de rôle entre deux dates
     protected function deleguer(PDO $pdo, int $donneur, int $delegataire, int $role, string $debut, string $fin): void
     {
         $requete = $pdo->prepare(
             'INSERT INTO delegation_droit (donneur_ordre_id, delegataire_id, role_id, date_debut, date_fin)
              VALUES (:donneur, :delegataire, :role, :debut, :fin)'
         );
+        // les dates comme -1 hour sont transformées en vraies dates
         $requete->execute([
             'donneur' => $donneur,
             'delegataire' => $delegataire,
