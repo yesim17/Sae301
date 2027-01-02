@@ -1,23 +1,18 @@
 <?php
 // controller/auth.php
-// Connexion et déconnexion par identifiant et mot de passe. Seul le hachage du mot de passe est stocké.
+// connexion et déconnexion
+// on ne garde jamais le mot de passe seulement son hachage
 
 require_once __DIR__ . '/../model/personnel.php';
 
-/**
- * Hachage d'un texte aléatoire, vérifié quand l'identifiant n'existe pas : le temps de réponse
- * est le même, et ne révèle donc pas quels identifiants existent.
- */
+// faux hachage pour que la réponse prenne le même temps si le compte n'existe pas
 const HASH_FACTICE = '$2y$12$4MzdeKPXTs18SJ5WkfW6Cu7SpgDA7w1VqkuiJDxLMRoo2qgk6Wvya';
 
-/**
- * Vérifie un identifiant et un mot de passe. Renvoie ['id' => ?int, 'erreur' => ?string].
- * Le mot de passe n'est jamais comparé en clair : il est vérifié contre son hachage (password_verify).
- */
+// vérifie l'identifiant et le mot de passe
 function authentifierLocalement(PDO $pdo, string $identifiant, string $motDePasse): array
 {
     $refus = ['id' => null, 'erreur' => t('auth.identifiants_incorrects')];
-    // bcrypt s'arrête au caractère nul : « 1234\0abc » serait accepté comme « 1234 ».
+    // bcrypt s'arrête au caractère nul donc on le refuse
     if (strpos($motDePasse, "\0") !== false) {
         return $refus;
     }
@@ -30,20 +25,22 @@ function authentifierLocalement(PDO $pdo, string $identifiant, string $motDePass
     if (!$correct) {
         return $refus;
     }
-    // Un compte désactivé n'est signalé qu'après un mot de passe correct.
+    // on dit que le compte est désactivé seulement si le mot de passe est bon
     if (!$compte['est_actif']) {
         return ['id' => null, 'erreur' => t('auth.compte_desactive')];
     }
 
-    // Les hachages créés par la migration SQL ($2a$) sont remplacés par l'algorithme actuel de PHP.
+    // on refait les vieux hachages avec l'algo actuel
     if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
         remplacerHashMotDePasse($pdo, (int) $compte['id'], password_hash($motDePasse, PASSWORD_DEFAULT));
     }
     return ['id' => (int) $compte['id'], 'erreur' => null];
 }
 
+// page de connexion
 function pageConnexion(PDO $pdo): void
 {
+    // déjà connecté donc on va sur ses activités
     if (moi() !== null) {
         rediriger('activites');
     }
@@ -53,7 +50,7 @@ function pageConnexion(PDO $pdo): void
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $identifiant = post('identifiant');
-        // Le mot de passe n'est pas nettoyé (trim) : les espaces en font partie.
+        // pas de trim sur le mot de passe
         $motDePasse = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
         if ($identifiant === '' || $motDePasse === '') {
@@ -61,7 +58,7 @@ function pageConnexion(PDO $pdo): void
         } else {
             $resultat = authentifierLocalement($pdo, $identifiant, $motDePasse);
             if ($resultat['id'] !== null) {
-                // Nouvel identifiant de session et nouveau jeton CSRF : protège contre la fixation de session.
+                // nouvelle session et nouveau jeton après la connexion
                 session_regenerate_id(true);
                 unset($_SESSION['csrf']);
                 $_SESSION['personnel_id'] = $resultat['id'];
@@ -77,6 +74,7 @@ function pageConnexion(PDO $pdo): void
     ]);
 }
 
+// déconnexion
 function deconnexion(PDO $pdo): void
 {
     exigerPost();

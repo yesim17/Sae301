@@ -1,12 +1,11 @@
 <?php
 // controller/Gestionrapport.php
-// Génération du rapport d'activités individuel : validation des entrées, revérification du gabarit
-// côté serveur, puis envoi du fichier en téléchargement forcé.
+// rapport d'activités d'une personne à télécharger
 
 require_once __DIR__ . '/../model/rapport.php';
 require_once __DIR__ . '/../model/gabarit.php';
 
-/** Lit les champs du formulaire de rapport. */
+// lit les champs du formulaire
 function lireFormulaireRapport(): array
 {
     return [
@@ -17,7 +16,7 @@ function lireFormulaireRapport(): array
     ];
 }
 
-/** Valide les entrées du formulaire. Renvoie ['champ' => message] ; vide si tout est correct. */
+// vérifie le formulaire et renvoie les erreurs
 function validerRapport(array $valeurs): array
 {
     $erreurs = [];
@@ -34,6 +33,7 @@ function validerRapport(array $valeurs): array
         $erreurs['date_fin'] = t('rapport.champ.date_fin_invalide');
     }
 
+    // la fin ne doit pas être avant le début
     if (!isset($erreurs['date_debut']) && !isset($erreurs['date_fin'])
         && $valeurs['date_debut'] > $valeurs['date_fin']) {
         $erreurs['date_fin'] = t('rapport.champ.date_fin_avant_debut');
@@ -50,19 +50,16 @@ function validerRapport(array $valeurs): array
     return $erreurs;
 }
 
-/** Message d'alerte conservé en session et affiché à la page suivante. */
+// garde le message d'alerte pour la page suivante
 function enregistrerAlerteRapport(string $message): void
 {
     flash('erreur', $message);
 }
 
-/**
- * Revérifie le gabarit côté serveur (le code reçu du formulaire n'est jamais cru) puis prépare
- * le fichier. Renvoie ['alerte' => ?string, 'export' => ?array] : un gabarit refusé laisse
- * « export » à null, donc aucun fichier n'est généré.
- */
+// revérifie le gabarit côté serveur puis prépare le fichier
 function preparerRapport(PDO $pdo, array $utilisateur, array $valeurs): array
 {
+    // le gabarit doit aller avec le statut de la personne
     $verification = verifierCompatibiliteGabarit(
         $pdo,
         $valeurs['gabarit'],
@@ -83,7 +80,7 @@ function preparerRapport(PDO $pdo, array $utilisateur, array $valeurs): array
         $valeurs['date_fin']
     );
 
-    // US-23 : un bilan sur une période passée utilise la version du gabarit qui était active à la fin de la période.
+    // pour une période passée on prend la version du gabarit de l'époque
     $gabarit = appliquerVersionGabarit($pdo, $verification['gabarit'], $valeurs['date_fin']);
 
     return [
@@ -97,6 +94,7 @@ function preparerRapport(PDO $pdo, array $utilisateur, array $valeurs): array
     ];
 }
 
+// affiche le formulaire et envoie le fichier
 function afficherRapport(PDO $pdo): void
 {
     $utilisateur = moi();
@@ -105,20 +103,20 @@ function afficherRapport(PDO $pdo): void
     $valeurs = ['date_debut' => '', 'date_fin' => '', 'gabarit' => '', 'format' => 'pdf'];
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        // Le jeton CSRF de toute requête POST est déjà vérifié par index.php avant le contrôleur.
         $valeurs = lireFormulaireRapport();
         $erreurs = validerRapport($valeurs);
 
         if (!$erreurs) {
             $preparation = preparerRapport($pdo, $utilisateur, $valeurs);
 
+            // gabarit refusé donc on revient au formulaire
             if ($preparation['alerte'] !== null) {
                 enregistrerAlerteRapport($preparation['alerte']);
                 rediriger('generer_rapport');
             }
 
+            // on vide ce qui a déjà été écrit avant d'envoyer le fichier
             $export = $preparation['export'];
-            // Le fichier est la seule réponse : aucune sortie ne doit précéder les en-têtes.
             while (ob_get_level() > 0) {
                 ob_end_clean();
             }

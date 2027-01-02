@@ -1,18 +1,18 @@
 <?php
 // controller/personnel.php
-// Gestion administrative des profils : création, correction d'identité, statut, quotité,
-// rattachements aux groupes et responsabilités sur une entité (US-04), désactivation.
+// gestion des profils par l'administration
 
 require_once __DIR__ . '/../model/personnel.php';
 require_once __DIR__ . '/../model/reference.php';
 require_once __DIR__ . '/../model/organisation.php';
 
+// liste des personnels
 function pageListePersonnels(PDO $pdo): void
 {
     afficher('personnel/liste', ['personnels' => listerPersonnels($pdo)]);
 }
 
-/** Statuts proposés : la liste métier, plus le statut actuel du profil s'il n'en fait pas partie. */
+// statuts proposés plus le statut actuel du profil
 function statutsProposes(?array $profil): array
 {
     $statuts = STATUTS_PERSONNEL;
@@ -22,6 +22,7 @@ function statutsProposes(?array $profil): array
     return $statuts;
 }
 
+// vérifie le formulaire d'un profil
 function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, int $id): array
 {
     $erreurs = [];
@@ -47,6 +48,7 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
         $erreurs['structure_id'] = t('personnel.erreurs.structure_inconnue');
     }
 
+    // sans identifiant on cherche les homonymes
     if (tropLong($v['identifiant_scientifique'], 100)) {
         $erreurs['identifiant_scientifique'] = t('personnel.erreurs.identifiant_trop_long');
     } elseif ($v['identifiant_scientifique'] !== ''
@@ -60,7 +62,7 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
         }
     }
 
-    // Quotité de recherche (facultative) : un entier de 0 à 100, avec une date d'effet quand elle change.
+    // quotité entre 0 et 100 avec une date d'effet si elle change
     $quotite = $v['quotite'] ?? '';
     if ($quotite !== '') {
         if (!ctype_digit($quotite) || (int) $quotite > 100) {
@@ -74,7 +76,7 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
             } elseif ($change && !dateValide($dateEffet)) {
                 $erreurs['date_effet_quotite'] = t('personnel.erreurs.date_effet_invalide');
             } elseif ($change && $enCours !== null && $dateEffet < $enCours['date_debut']) {
-                // Sinon la nouvelle période commencerait avant l'ancienne : l'historique serait incohérent.
+                // la nouvelle période ne peut pas commencer avant l'ancienne
                 $erreurs['date_effet_quotite'] = t('personnel.erreurs.date_effet_avant', [
                     '%date%' => dateFr($enCours['date_debut']),
                 ]);
@@ -84,13 +86,14 @@ function validerProfil(PDO $pdo, array $v, array $statuts, array $structures, in
     return $erreurs;
 }
 
-/** Valeurs du formulaire prêtes pour le modèle : la quotité devient un entier, ou null si elle est vide. */
+// la quotité devient un entier ou null
 function donneesProfil(array $valeurs): array
 {
     $valeurs['quotite'] = $valeurs['quotite'] === '' ? null : (int) $valeurs['quotite'];
     return $valeurs;
 }
 
+// création ou modification d'un profil
 function pageFormulairePersonnel(PDO $pdo): void
 {
     $id = idDepuis(get('id'));
@@ -100,8 +103,7 @@ function pageFormulairePersonnel(PDO $pdo): void
         if ($profil === null) {
             erreur(404, t('personnel.erreurs.profil_inexistant'));
         }
-        // Ouvrir le profil d'une autre personne, c'est consulter une donnée individuelle : on la trace.
-        // (Un enregistrement est tracé à part, par le modèle, avec la valeur précédente.)
+        // ouvrir le profil de quelqu'un est noté dans le journal
         if ($_SERVER['REQUEST_METHOD'] === 'GET' && $id !== (int) moi()['id']) {
             journaliserConsultation($pdo, (int) moi()['id'], 'personnel', $id);
         }
@@ -112,8 +114,7 @@ function pageFormulairePersonnel(PDO $pdo): void
     $statuts = statutsProposes($profil);
     $idsRoles = array_map('intval', array_column($roles, 'id'));
 
-    // Seul un administrateur titulaire attribue les rôles. Sinon, un gestionnaire pourrait se donner
-    // le rôle d'administrateur, et un délégataire conserver ses droits après la fin de la délégation.
+    // seul un admin titulaire peut donner des rôles
     $gereRoles = estTitulaire('ADMIN_FONCTIONNEL');
     $rolesCoches = $profil !== null ? rolesDuPersonnel($pdo, $id) : [];
 
@@ -127,7 +128,7 @@ function pageFormulairePersonnel(PDO $pdo): void
         'statut' => $profil['statut'] ?? '',
         'identifiant_scientifique' => $profil['identifiant_scientifique'] ?? '',
         'structure_id' => (int) ($profil['structure_id'] ?? 0),
-        // La date d'effet reste vide : elle n'est demandée que si la quotité change.
+        // la date d'effet est demandée seulement si la quotité change
         'quotite' => $quotiteEnCours !== null ? (string) $quotiteEnCours['quotite'] : '',
         'date_effet_quotite' => '',
     ];
@@ -145,6 +146,7 @@ function pageFormulairePersonnel(PDO $pdo): void
         ];
         $erreurs = validerProfil($pdo, $valeurs, $statuts, $structures, $id);
 
+        // on garde seulement les rôles qui existent
         if ($gereRoles) {
             $recus = is_array($_POST['roles'] ?? null) ? $_POST['roles'] : [];
             $recus = array_map(function ($valeur) {
@@ -152,7 +154,7 @@ function pageFormulairePersonnel(PDO $pdo): void
             }, $recus);
             $nouveauxRoles = array_values(array_intersect($idsRoles, $recus));
 
-            // Empêche un administrateur de perdre lui-même l'accès à l'administration.
+            // un admin ne peut pas s'enlever son propre rôle admin
             $roleAdmin = 0;
             foreach ($roles as $role) {
                 if ($role['code'] === 'ADMIN_FONCTIONNEL') {
@@ -167,7 +169,7 @@ function pageFormulairePersonnel(PDO $pdo): void
 
         if (!$erreurs) {
             if ($profil === null) {
-                // Sans droit sur les rôles, un nouveau profil reçoit le rôle de base PERSONNEL.
+                // sans droit sur les rôles le nouveau profil a juste PERSONNEL
                 $rolesInitiaux = $gereRoles ? $nouveauxRoles : idsRolePersonnel($roles);
                 creerPersonnel($pdo, donneesProfil($valeurs), $rolesInitiaux);
                 flash('succes', t('personnel.flash.profil_cree'));
@@ -188,24 +190,19 @@ function pageFormulairePersonnel(PDO $pdo): void
         'roles' => $roles,
         'gereRoles' => $gereRoles,
         'rolesCoches' => $rolesCoches,
-        // Historique affiché sous le formulaire : rien n'est jamais effacé, même après désactivation.
+        // les historiques ne sont jamais effacés
         'historiqueStatuts' => $profil !== null ? historiqueStatuts($pdo, $id) : [],
         'historiqueNomsUsage' => $profil !== null ? historiqueNomsUsage($pdo, $id) : [],
         'historiqueQuotites' => $profil !== null ? historiqueQuotites($pdo, $id) : [],
         'quotiteEnCours' => $quotiteEnCours,
-        // US-04 : rattachements aux groupes (en cours et terminés) et groupes proposés pour en ajouter un.
         'rattachements' => $profil !== null ? rattachementsDuPersonnel($pdo, $id) : [],
         'groupes' => groupesActifs($pdo),
-        // US-04 : responsabilités sur une entité (en cours et terminées) et entités proposées.
         'responsabilites' => $profil !== null ? responsabilitesDuPersonnel($pdo, $id) : [],
         'entitesResponsabilite' => entitesPourResponsabilite(arbreOrganisation($pdo)),
     ]);
 }
 
-/**
- * Rôles proposés en cases à cocher sur un profil. Le rôle Responsable n'y est pas :
- * il vient d'une responsabilité en cours (US-04), pas d'une case cochée à la main.
- */
+// le rôle Responsable vient d'une responsabilité pas d'une case
 function rolesACocher(array $roles): array
 {
     $aCocher = [];
@@ -217,6 +214,7 @@ function rolesACocher(array $roles): array
     return $aCocher;
 }
 
+// id du rôle PERSONNEL
 function idsRolePersonnel(array $roles): array
 {
     foreach ($roles as $role) {
@@ -227,7 +225,7 @@ function idsRolePersonnel(array $roles): array
     return [];
 }
 
-/** Désactive ou réactive un profil. Ses activités et participations restent en base. */
+// désactive ou réactive un profil
 function changerActivation(PDO $pdo): void
 {
     exigerPost();
@@ -237,6 +235,7 @@ function changerActivation(PDO $pdo): void
         erreur(404, t('personnel.erreurs.profil_inexistant'));
     }
 
+    // on ne peut pas se désactiver soi-même
     $activer = post('action') === 'reactiver';
     if (!$activer && (int) $profil['id'] === (int) moi()['id']) {
         flash('erreur', t('personnel.flash.desactiver_soi'));
@@ -250,9 +249,9 @@ function changerActivation(PDO $pdo): void
     rediriger('personnels');
 }
 
-// ---------- Rattachements aux groupes (US-04) ----------
+// rattachements aux groupes
 
-/** Rattache le profil à un groupe à partir d'une date de début (formulaire de la fiche du profil). */
+// rattache le profil à un groupe
 function ajouterRattachementDuProfil(PDO $pdo): void
 {
     exigerPost();
@@ -266,7 +265,6 @@ function ajouterRattachementDuProfil(PDO $pdo): void
 
     $erreurs = validerRattachement($pdo, $id, $entiteId, $dateDebut);
     if ($erreurs) {
-        // On affiche toutes les erreurs ensemble en haut de la fiche.
         flash('erreur', implode(' ', $erreurs));
     } else {
         ajouterRattachement($pdo, $id, $entiteId, $dateDebut);
@@ -278,7 +276,7 @@ function ajouterRattachementDuProfil(PDO $pdo): void
     rediriger('personnel-form', ['id' => $id]);
 }
 
-/** Termine un rattachement en cours à une date de fin ; il reste visible dans l'historique. */
+// termine un rattachement
 function terminerRattachementDuProfil(PDO $pdo): void
 {
     exigerPost();
@@ -297,9 +295,9 @@ function terminerRattachementDuProfil(PDO $pdo): void
     rediriger('personnel-form', ['id' => $id]);
 }
 
-// ---------- Responsabilités sur une entité (US-04) ----------
+// responsabilités
 
-/** Confie une responsabilité au profil (formulaire de la fiche du profil). */
+// donne une responsabilité au profil
 function ajouterResponsabiliteDuProfil(PDO $pdo): void
 {
     exigerPost();
@@ -326,7 +324,7 @@ function ajouterResponsabiliteDuProfil(PDO $pdo): void
     rediriger('personnel-form', ['id' => $id]);
 }
 
-/** Fin de mandat : la responsabilité reste dans l'historique, le rôle Responsable est retiré après cette date. */
+// fin de mandat et le rôle Responsable est retiré après
 function terminerResponsabiliteDuProfil(PDO $pdo): void
 {
     exigerPost();

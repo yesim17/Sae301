@@ -1,12 +1,13 @@
 <?php
 // controller/alerte.php
-// Alertes de participation : confirmer ou refuser.
+// mes alertes et les réponses aux participations
 
 function pageAlertes(PDO $pdo): void
 {
     afficher('alerte/liste', ['alertes' => alertesDe($pdo, moi()['id'])]);
 }
 
+// réponse à une proposition de participation
 function repondreAlerte(PDO $pdo): void
 {
     exigerPost();
@@ -17,7 +18,7 @@ function repondreAlerte(PDO $pdo): void
         erreur(400, t('alerte.erreur_reponse'));
     }
 
-    // La requête ne modifie que les participations de la personne connectée, et encore en attente.
+    // si rien n'a changé c'était déjà traité
     if (repondreParticipation($pdo, idDepuis(post('participation_id')), moi()['id'], $reponses[$reponse])) {
         flash('succes', $reponse === 'confirmer'
             ? t('alerte.participation_confirmee')
